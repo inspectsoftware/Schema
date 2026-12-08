@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Schema</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --acc: light-dark(#5856d6, #a5a3ff);
+    --bg: light-dark(#ffffff, #1c1c1f);
+    --page: light-dark(#f3f3f5, #121214);
+    --fg: light-dark(#111113, #f2f2f3);
+    --muted: light-dark(#6b6b73, #9d9da6);
+    --line: light-dark(#0000000f, #ffffff14);
+    --hover: light-dark(#0000000a, #ffffff0d);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--page); overflow: hidden; }
+  body.overlay { background: transparent; padding: 12px 20px 40px; }
+  button { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  ::selection { background: var(--acc); color: #fff; }
+  kbd { font: 11px "Segoe UI", system-ui, sans-serif; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); background: light-dark(#f4f4f5, #2a2a2e); color: var(--fg); }
+  .icon { display: inline-flex; flex: none; }
+
+  main { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+  body:not(.overlay) main { padding: 12px; }
+  .bar, .panel { background: var(--bg); border: 1px solid var(--line); box-shadow: 0 16px 40px rgb(0 0 0 / .2), 0 1px 2px rgb(0 0 0 / .08); }
+  body:not(.overlay) :is(.bar, .panel) { box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+  .bar { flex: none; height: 60px; border-radius: 30px; display: flex; align-items: center; gap: 12px; padding: 0 24px; }
+  #q { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: 22px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.01em; caret-color: var(--acc); }
+  #q::placeholder { color: var(--muted); }
+  #count { color: var(--acc); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  .panel { min-height: 0; border-radius: 16px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 270px; grid-template-rows: minmax(0, 1fr) auto auto; }
+  body:not(.overlay) .panel { flex: 1; }
+  .panel:has(> #detail[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  #results { grid-area: 1 / 1; list-style: none; margin: 0; padding: 6px; overflow: auto; scrollbar-width: thin; scrollbar-color: light-dark(#0000003d, #ffffff3d) transparent; }
+  body.overlay #results { max-height: calc(44px * 8 + 12px); }
+  #results li { height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 10px; color: var(--muted); cursor: default; user-select: none; }
+  #results li:hover:not(.sel, .none) { background: var(--hover); }
+  #results li.sel { background: var(--fg); color: light-dark(#ffffffb3, #000000a6); }
+  .name { flex: none; max-width: 60%; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  li.sel .name { color: var(--bg); }
+  .name mark { background: none; color: inherit; font-weight: 650; }
+  .path { margin-left: auto; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #detail { grid-area: 1 / 2; border-left: 1px solid var(--line); padding: 18px; overflow: auto; display: flex; flex-direction: column; }
+  .hero { text-align: center; padding: 8px 0 16px; border-bottom: 1px solid var(--line); }
+  .hero .icon { margin-bottom: 10px; }
+  .dname { font-size: 16px; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+  .dkind { font-size: 12px; color: var(--muted); }
+  #detail dl { margin: 12px 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; }
+  #detail dt { color: var(--muted); }
+  #detail dd { margin: 0; overflow-wrap: break-word; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
+  .actions button { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: default; }
+  .actions button:hover { background: var(--hover); }
+  .actions button:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+  .actions .icon { color: var(--acc); }
+  .actions kbd { margin-left: auto; border: 0; background: none; padding: 0; color: var(--muted); }
+
+  #info { grid-row: 2; grid-column: 1 / -1; margin: 0; padding: 8px 20px; border-top: 1px solid var(--line); font: 12px/1.5 "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+  footer { grid-row: 3; grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  footer kbd { margin-right: 4px; }
+  #status { margin-right: auto; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+
+  #menu { position: fixed; display: none; min-width: 220px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); z-index: 2; }
+  #menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-radius: 6px; background: none; }
+  #menu button:hover { background: var(--hover); }
+  #menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+
+  @keyframes enter { from { opacity: 0; transform: translateY(-6px); } }
+  body.overlay main.enter { animation: enter 200ms cubic-bezier(.16, 1, .3, 1); }
+  @media (prefers-reduced-motion: reduce) { body.overlay main.enter { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <input id="q" placeholder="Search files, folders and apps" aria-label="Search" autofocus spellcheck="false" autocomplete="off">
+    <span id="count"></span>
+  </div>
+  <div class="panel" id="panel">
+    <ul id="results" role="listbox"></ul>
+    <aside id="detail" hidden></aside>
+    <pre id="info" hidden></pre>
+    <footer>
+      <span id="status">Type to search</span>
+      <span><kbd>↵</kbd>Open</span>
+      <span><kbd>Ctrl ↵</kbd>Show in folder</span>
+      <span><kbd>Esc</kbd><span id="esc-hint">Close</span></span>
+    </footer>
+  </div>
+</main>
+<div id="menu"></div>
+<script>
+const { invoke } = window.__TAURI__.core;
+const win = window.__TAURI__.window.getCurrentWindow();
+const isOverlay = win.label === 'overlay';
+document.body.classList.toggle('overlay', isOverlay);
+
+const $ = (selector) => document.querySelector(selector);
+const input = $('#q'), list = $('#results'), panel = $('#panel'), detail = $('#detail'), count = $('#count'), status = $('#status'), menu = $('#menu'), info = $('#info');
+$('#esc-hint').textContent = isOverlay ? 'Close' : 'Clear';
+let items = [], selected = 0, latest = 0, terms = [];
+
+const EXT_KIND = {
+  exe: 'app', lnk: 'app', msi: 'app', bat: 'app', cmd: 'app', url: 'app',
+  jpg: 'image', jpeg: 'image', png: 'image', gif: 'image', webp: 'image', bmp: 'image', svg: 'image', ico: 'image', heic: 'image',
+  mp4: 'video', mkv: 'video', avi: 'video', mov: 'video', webm: 'video', wmv: 'video',
+  mp3: 'audio', flac: 'audio', m4a: 'audio', wav: 'audio', ogg: 'audio', opus: 'audio',
+  pdf: 'doc', doc: 'doc', docx: 'doc', xls: 'doc', xlsx: 'doc', ppt: 'doc', pptx: 'doc', md: 'doc', txt: 'doc', rtf: 'doc', csv: 'doc', log: 'doc',
+  zip: 'archive', '7z': 'archive', rar: 'archive', tar: 'archive', gz: 'archive', iso: 'archive',
+  rs: 'code', js: 'code', ts: 'code', json: 'code', py: 'code', c: 'code', cpp: 'code', h: 'code', cs: 'code', go: 'code', java: 'code', html: 'code', css: 'code', toml: 'code', yml: 'code', yaml: 'code', ps1: 'code', sh: 'code',
+};
+const KIND_LABEL = { app: 'App', folder: 'File folder', image: 'Image', video: 'Video', audio: 'Audio', doc: 'Document', archive: 'Archive', code: 'Source file', file: 'File' };
+const TINT = { app: '#3b82f6', folder: '#d9a400', doc: '#2f6fd1', file: '#7a7a7a', image: '#0f9d8a', video: '#8b5cf6', audio: '#db2777', archive: '#a16207', code: '#16a34a' };
+const ICONS = {
+  app: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+  video: '<rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3"/>',
+  audio: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  archive: '<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/>',
+  code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  open: '<path d="M7 17 17 7M8 7h9v9"/>',
+  admin: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  reveal: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1M3 7v10a2 2 0 0 0 2 2h9"/><circle cx="17.5" cy="16.5" r="2.5"/><path d="m21 20-1.7-1.7"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+};
+
+const extOf = (name) => { const dot = name.lastIndexOf('.'); return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''; };
+const kindOf = (item) => item.isDir ? 'folder' : (EXT_KIND[extOf(item.name)] || 'file');
+const displayName = (item) => item.name.replace(/\.lnk$/i, '');
+const parentOf = (path) => path.slice(0, path.lastIndexOf('\\')) || path;
+const middle = (text, max) => text.length <= max ? text : `${text.slice(0, Math.ceil(max * 0.35))}…${text.slice(text.length - Math.floor(max * 0.65) + 1)}`;
+
+function h(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key === 'class') node.className = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  return node;
+}
+
+function icon(name, size, color = 'currentColor') {
+  const span = h('span', { class: 'icon' });
+  span.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.file}</svg>`;
+  return span;
+}
+
+function highlight(text, words) {
+  const lower = text.toLowerCase();
+  const ranges = words.map((w) => [lower.indexOf(w), w.length]).filter(([at]) => at >= 0).map(([at, len]) => [at, at + len]).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  let pos = 0;
+  for (const [start, end] of ranges) {
+    if (start < pos) continue;
+    out.push(text.slice(pos, start), h('mark', {}, text.slice(start, end)));
+    pos = end;
+  }
+  out.push(text.slice(pos));
+  return out;
+}
+
+const nameTerms = (query) => (query.toLowerCase().match(/"[^"]*"?|\S+/g) || [])
+  .filter((token) => !/^[a-z]+:|^\*|\\/.test(token))
+  .map((token) => token.replace(/"/g, ''))
+  .filter(Boolean);
+
+const formatSize = (bytes) => {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
+  return `${bytes.toFixed(i ? 1 : 0)} ${units[i]}`;
+};
+const formatDate = (secs) => secs ? new Date(secs * 1000).toLocaleString() : '—';
+function relative(secs) {
+  if (!secs) return '—';
+  const hours = (Date.now() / 1000 - secs) / 3600;
+  if (hours < 1) return 'just now';
+  if (hours < 24) return `${Math.round(hours)} h ago`;
+  if (hours < 24 * 7) return `${Math.round(hours / 24)} d ago`;
+  return new Date(secs * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+const breakable = (path) => path.split('\\').flatMap((part, i) => i ? ['\\', h('wbr'), part] : [part]);
+
+async function search() {
+  const ticket = ++latest;
+  const query = input.value;
+  const result = query.trim() ? await invoke('search', { query, limit: 200 }) : null;
+  if (ticket !== latest) return;
+  terms = nameTerms(query);
+  items = result?.items ?? [];
+  selected = 0;
+  render();
+  count.textContent = result ? result.total.toLocaleString() : '';
+  status.textContent = result
+    ? `${result.millis.toFixed(1)} ms · ${result.indexed.toLocaleString()} indexed${result.indexing ? ' · refreshing index…' : ''}`
+    : 'Type to search';
+}
+
+function render() {
+  const hasQuery = input.value.trim() !== '';
+  panel.hidden = isOverlay && !hasQuery;
+  list.replaceChildren(...(items.length ? items.map(row) : hasQuery ? [h('li', { class: 'none' }, 'No matches')] : []));
+  renderDetail();
+}
+
+function row(item, i) {
+  return h('li', {
+    class: i === selected ? 'sel' : '',
+    role: 'option',
+    title: item.path,
+    onclick: () => select(i),
+    ondblclick: () => run(() => invoke('open', { path: item.path })),
+    oncontextmenu: (event) => { event.preventDefault(); select(i); showMenu(item, event.clientX, event.clientY); },
+    onmousedown: (event) => event.button === 0 && dragOnMove(item, event),
+  }, icon(kindOf(item), 16), h('span', { class: 'name' }, highlight(displayName(item), terms)), h('span', { class: 'path' }, middle(parentOf(item.path), 52)));
+}
+
+const quickActions = (item) => [
+  ['Open', '↵', 'open', () => invoke('open', { path: item.path })],
+  kindOf(item) === 'app' && ['Run as administrator', 'Ctrl Shift ↵', 'admin', () => invoke('run_as_admin', { path: item.path })],
+  ['Show in folder', 'Ctrl ↵', 'reveal', () => invoke('reveal', { path: item.path })],
+  ['Copy path', 'Ctrl Shift C', 'copy', () => invoke('copy_text', { text: item.path })],
+].filter(Boolean);
+
+function renderDetail() {
+  const item = items[selected];
+  detail.hidden = !item;
+  if (!item) return;
+  const kind = kindOf(item);
+  detail.replaceChildren(
+    h('div', { class: 'hero' }, icon(kind, 56, TINT[kind]), h('div', { class: 'dname' }, displayName(item)), h('div', { class: 'dkind' }, KIND_LABEL[kind])),
+    h('dl', {},
+      h('dt', {}, 'Location'), h('dd', {}, breakable(parentOf(item.path))),
+      !item.isDir && [h('dt', {}, 'Size'), h('dd', {}, formatSize(item.size))],
+      h('dt', {}, 'Modified'), h('dd', {}, relative(item.modified))),
+    h('div', { class: 'actions' }, quickActions(item).map(([label, keys, name, action]) =>
+      h('button', { onclick: () => run(action) }, icon(name, 16), label, h('kbd', {}, keys)))),
+  );
+}
+
+function select(i) {
+  if (!items.length) return;
+  selected = Math.max(0, Math.min(items.length - 1, i));
+  [...list.children].forEach((li, j) => li.classList.toggle('sel', j === selected));
+  list.children[selected]?.scrollIntoView({ block: 'nearest' });
+  renderDetail();
+}
+
+function dragOnMove(item, down) {
+  const move = (event) => {
+    if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 6) return;
+    stop();
+    invoke('drag_out', { path: item.path });
+  };
+  const stop = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', stop); };
+  addEventListener('mousemove', move);
+  addEventListener('mouseup', stop);
+}
+
+async function run(action) {
+  try { await action(); } catch (error) { show(`Error: ${error}`); }
+}
+
+function show(text) {
+  info.textContent = text;
+  info.hidden = !text;
+  if (text) panel.hidden = false;
+}
+
+const actions = (item) => [
+  ['Open', () => invoke('open', { path: item.path })],
+  ['Open with…', () => invoke('open_with', { path: item.path }), !item.isDir],
+  ['Run as administrator', () => invoke('run_as_admin', { path: item.path }), !item.isDir],
+  ['Show in folder', () => invoke('reveal', { path: item.path })],
+  ['Open terminal here', () => invoke('open_terminal', { path: item.path })],
+  '-',
+  ['Copy path', () => invoke('copy_text', { text: item.path })],
+  ['Copy name', () => invoke('copy_text', { text: item.name })],
+  ['Copy as "path"', () => invoke('copy_text', { text: `"${item.path}"` })],
+  ['Copy file', () => invoke('copy_files', { paths: [item.path] })],
+  '-',
+  ['Rename…', async () => {
+    const newName = prompt('New name', item.name);
+    if (newName && newName !== item.name) { await invoke('rename', { path: item.path, newName }); search(); }
+  }],
+  ['Move to Recycle Bin', async () => { await invoke('delete', { paths: [item.path], permanent: false }); search(); }],
+  ['Delete permanently…', async () => {
+    if (confirm(`Permanently delete?\n${item.path}`)) { await invoke('delete', { paths: [item.path], permanent: true }); search(); }
+  }],
+  '-',
+  ['Size & details', async () => {
+    const d = await invoke('details', { path: item.path });
+    show([
+      d.path,
+      `Size: ${formatSize(d.bytes)} (${d.bytes.toLocaleString()} bytes)` + (d.isDir ? ` · ${d.files.toLocaleString()} files · ${d.dirs.toLocaleString()} folders` : ''),
+      `Created ${formatDate(d.created)} · Modified ${formatDate(d.modified)} · Accessed ${formatDate(d.accessed)}`,
+      ['readonly', 'hidden', 'system'].filter((flag) => d[flag]).join(', '),
+    ].filter(Boolean).join('\n'));
+  }],
+  ['SHA-256', async () => {
+    show('Hashing…');
+    const digest = await invoke('hash', { path: item.path });
+    await invoke('copy_text', { text: digest });
+    show(`SHA-256 (copied): ${digest}`);
+  }, !item.isDir],
+  ['Properties', () => invoke('properties', { path: item.path })],
+  ['More options…', () => invoke('shell_menu', { path: item.path })],
+];
+
+function showMenu(item, x, y) {
+  menu.replaceChildren(...actions(item).filter((a) => a === '-' || a[2] !== false).map((a) => {
+    if (a === '-') return document.createElement('hr');
+    return h('button', { onclick: () => { hideMenu(); run(a[1]); } }, a[0]);
+  }));
+  menu.style.display = 'block';
+  menu.style.left = `${Math.min(x, innerWidth - menu.offsetWidth - 4)}px`;
+  menu.style.top = `${Math.min(y, innerHeight - menu.offsetHeight - 4)}px`;
+}
+
+const hideMenu = () => { menu.style.display = 'none'; };
+addEventListener('click', (event) => { if (!menu.contains(event.target)) hideMenu(); });
+addEventListener('mousedown', (event) => {
+  if (isOverlay && [document.documentElement, document.body, $('main')].includes(event.target)) win.hide();
+});
+
+input.addEventListener('input', () => { show(''); search(); });
+addEventListener('keydown', (event) => {
+  const item = items[selected];
+  if (event.key === 'ArrowDown') { select(selected + 1); event.preventDefault(); }
+  else if (event.key === 'ArrowUp') { select(selected - 1); event.preventDefault(); }
+  else if (event.key === 'Enter' && item) run(() => invoke(event.ctrlKey && event.shiftKey ? 'run_as_admin' : event.ctrlKey ? 'reveal' : 'open', { path: item.path }));
+  else if (event.ctrlKey && event.shiftKey && event.code === 'KeyC' && item) { event.preventDefault(); run(() => invoke('copy_text', { text: item.path })); }
+  else if (event.key === 'Escape') {
+    if (menu.style.display === 'block') hideMenu();
+    else if (isOverlay) win.hide();
+    else { input.value = ''; show(''); search(); }
+  }
+});
+
+window.__TAURI__.event.listen('overlay-shown', () => {
+  const main = $('main');
+  main.classList.remove('enter');
+  void main.offsetWidth;
+  main.classList.add('enter');
+  input.focus();
+  input.select();
+});
+
+render();
+</script>
+</body>
+</html>

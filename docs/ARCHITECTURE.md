@@ -1,0 +1,56 @@
+# Architecture
+
+## Components
+
+```
+crates/schema-core     engine library (no UI)
+  index.rs             column index, search, in-place refresh + compaction, live mutations, folder sizes
+  list.rs              fast native directory listing into a reusable per-thread buffer
+  priority.rs          background-mode threads (raised to normal while holding the index lock)
+  query.rs             query language
+  store.rs             snapshot save/load (atomic write, validated load)
+  watch.rs             filesystem watcher -> index mutations
+  bin/schema-cli.rs    CLI: index, search, refresh, bench
+app/src-tauri          desktop app
+  engine.rs            load snapshot -> watch -> background in-place refresh -> save
+  commands.rs          every action the UI can call
+  hotkey.rs            Tab+S low-level keyboard hook
+  shell.rs             native Explorer context menu + drag out
+app/ui                 the interface: one HTML file, no build step
+```
+
+## Tech choices
+
+| Layer | Choice | Why |
+|---|---|---|
+| Search engine | Rust library `schema-core` | Native speed, no GC pauses, safe threading. |
+| Index | In-memory column store: ~23 bytes per file in parallel arrays, all lowercase names in one NUL-separated buffer, original capitalization as 1 bit per character, a 2-byte extension ID per file, parent pointers instead of full paths | 2.6M files in ~150 MB. One SIMD pass over the name buffer answers a query. |
+| Parallelism | `rayon` | Search: 32K-entry chunks across all cores, each keeping only its best results. Refresh: its own pool of up to 8 threads in Windows background mode (low CPU and I/O priority). |
+| Substring match | `memchr::memmem` (SIMD) | Fastest substring search available in Rust. |
+| Live updates | `notify` (ReadDirectoryChangesW) | The index follows creates, deletes and renames with no rescans and no admin rights. |
+| Snapshot | Binary file in `%LOCALAPPDATA%\Schema\index.bin`, streamed in on load | Search works the moment the app starts. A background refresh updates the index in place (no second copy), then compacts it. |
+| Directory listing | `GetFileInformationByHandleEx(FileFullDirectoryInfo)`, 64 KB batches | Fewer kernel calls than `std::fs::read_dir` and no 8.3 short names. |
+| Desktop shell | Tauri 2 | Rust backend plus a web UI in WebView2: about a 10 MB binary instead of Electron's 150 MB. Tray, transparent frameless windows and an installer built in. |
+| Global hotkey | Raw Win32 low-level keyboard hook (`windows` crate) | Tab is not a modifier, so `RegisterHotKey` cannot do Tab+S. The hook swallows Tab, fires on S, and replays Tab when S is not pressed. |
+| OS actions | `windows` (ShellExecuteEx, IContextMenu, SHDoDragDrop), `trash`, `clipboard-win`, `sha2` | Native Explorer behavior: Recycle Bin, real file copy and paste, drag out to any app, the full Explorer right-click menu. |
+
+## Memory
+
+WebView2 runs with `--disable-gpu --in-process-gpu` and an in-process network service. The main window is only created when you open it and is destroyed when closed. The hidden overlay is put into WebView2's low-memory mode.
+
+## Performance
+
+Measured on 2.6M files on C:, 16 threads, NVMe SSD.
+
+| | |
+|---|---|
+| Typical query (`chrome`, `notepad`, no hits) | 1.5–2 ms |
+| Filter queries (`type:image`, `ext:mp4,mkv,avi`, `in:system32`) | 2.5–4 ms |
+| Single letter (1.4M hits) | 9–10 ms |
+| Engine memory | 168 MB |
+| WebView2 in tray (overlay hidden, main window closed) | 4 processes, 78 MB |
+| Total in tray | ~245 MB |
+| Startup refresh | 35 s CPU (mostly kernel), background priority, in place |
+| Idle CPU | ~0 |
+
+The remaining cost is the startup crawl's kernel time (opening ~300K folders). The planned fix is reading the NTFS MFT and USN journal directly, which needs admin rights.

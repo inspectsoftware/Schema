@@ -1,0 +1,16 @@
+[package]
+name = "schema-core"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Instant file and program search engine for Windows: in-memory index, query language, live updates."
+repository = "https://github.com/inspectsoftware/Schema"
+
+[dependencies]
+memchr = "2"
+notify = "8"
+parking_lot = "0.12"
+rayon = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Threading"] }
