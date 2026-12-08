@@ -9,7 +9,7 @@ Schema keeps every file name on your drives in a compact in-memory index and ans
 
 ## Features
 
-- **Global overlay on Tab+S.** A search bar that stays out of the way until you need it. Tab still works normally when you don't press S.
+- **Global overlay on Tab+S.** One frosted search panel: a best match, then results grouped into apps, folders, documents, media and other files, with quick actions on the selected row. Tab still works normally when you don't press S.
 - **Fast.** ~2 ms per query over 2.6 million files, ~170 MB of memory for the engine.
 - **Live.** New, renamed and deleted files show up without a rescan. The index is saved to disk, so search works instantly after a restart.
 - **A small query language.** Filter by extension, type, folder, size and age.
@@ -61,7 +61,12 @@ cargo run --release -p schema
 
 Schema opens its main window and puts an icon in the system tray. The first run indexes all fixed drives in the background; search works while it runs.
 
-Closing the main window keeps Schema running in the tray, so Tab+S keeps working. Start it with `--tray` to skip the main window.
+Closing the main window keeps Schema running in the tray, so Tab+S keeps working. The tray menu also has **Search** to open the overlay with the mouse. Only one copy runs at a time: starting Schema again brings up its window instead.
+
+| Flag | Effect |
+|---|---|
+| `--tray` | Start in the tray without opening the main window |
+| `--search` | Open the search overlay (also works while Schema is already running, e.g. from a shortcut) |
 
 ### Settings
 

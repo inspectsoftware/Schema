@@ -6,101 +6,88 @@
 <style>
   :root {
     color-scheme: light;
-    --acc: light-dark(#5856d6, #a5a3ff);
-    --bg: light-dark(#ffffff, #1c1c1f);
-    --page: light-dark(#f3f3f5, #121214);
-    --fg: light-dark(#111113, #f2f2f3);
-    --muted: light-dark(#6b6b73, #9d9da6);
-    --line: light-dark(#0000000f, #ffffff14);
+    --acc: light-dark(#005fb8, #60cdff);
+    --fg: light-dark(#1b1b1b, #ffffff);
+    --muted: light-dark(#5d5d5d, #c5c5c5);
+    --line: light-dark(#0000000f, #ffffff15);
+    --stroke: light-dark(#00000029, #ffffff24);
     --hover: light-dark(#0000000a, #ffffff0d);
+    --pick: light-dark(#00000012, #ffffff17);
+    --surface: light-dark(#f3f3f3, #202020);
+    --field: light-dark(#ffffffb3, #ffffff0f);
   }
   :root.dark { color-scheme: dark; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
-  body { font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--page); overflow: hidden; }
-  body.overlay { background: transparent; padding: 12px 20px 40px; }
-  body.overlay main { height: auto; }
-  body.glass { padding: 0; }
-  body.glass main { gap: 0; background: light-dark(rgb(250 250 250 / .72), rgb(30 30 32 / .72)); border: 1px solid light-dark(#00000024, #ffffff1f); }
-  body.glass :is(.bar, .panel) { background: none; border: 0; border-radius: 0; box-shadow: none; }
-  body.glass .panel { border-top: 1px solid var(--line); }
+  body { font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--surface); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  body.overlay { background: transparent; }
   button { font: inherit; color: inherit; }
   [hidden] { display: none !important; }
-  ::selection { background: var(--acc); color: #fff; }
-  kbd { font: 11px "Segoe UI", system-ui, sans-serif; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); background: light-dark(#f4f4f5, #2a2a2e); color: var(--fg); }
+  ::selection { background: var(--acc); color: light-dark(#fff, #000); }
+  kbd { font: 11px "Segoe UI", system-ui, sans-serif; padding: 1px 5px; margin-right: 4px; border-radius: 4px; border: 1px solid var(--line); background: var(--field); color: var(--fg); }
   .icon { display: inline-flex; flex: none; }
 
-  main { display: flex; flex-direction: column; gap: 8px; height: 100%; }
-  body:not(.overlay) main { padding: 12px; }
-  .bar, .panel { background: var(--bg); border: 1px solid var(--line); box-shadow: 0 16px 40px rgb(0 0 0 / .2), 0 1px 2px rgb(0 0 0 / .08); }
-  body:not(.overlay) :is(.bar, .panel) { box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
-  .bar { flex: none; height: 60px; border-radius: 30px; display: flex; align-items: center; gap: 12px; padding: 0 24px; }
-  #q { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: 22px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.01em; caret-color: var(--acc); }
+  main { display: flex; flex-direction: column; height: 100%; }
+  body.overlay main { height: auto; background: var(--surface); border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; }
+  body.glass main { background: light-dark(rgb(243 243 243 / .93), rgb(32 32 32 / .86)); }
+
+  .search { flex: none; margin: 12px; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 4px; background: var(--field); border: 1px solid var(--line); border-bottom-color: light-dark(#00000073, #ffffff8b); color: var(--muted); }
+  .search:focus-within { background: light-dark(#ffffff, #1c1c1c); border-bottom-color: var(--acc); box-shadow: inset 0 -1px 0 var(--acc); }
+  #q { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: 16px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; caret-color: var(--acc); }
   #q::placeholder { color: var(--muted); }
-  #count { color: var(--acc); font-size: 13px; font-variant-numeric: tabular-nums; }
+  #count { font-size: 12px; font-variant-numeric: tabular-nums; }
 
-  .panel { min-height: 0; border-radius: 16px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 270px; grid-template-rows: minmax(0, 1fr) auto auto; }
-  body:not(.overlay) .panel { flex: 1; }
-  .panel:has(> #detail[hidden]) { grid-template-columns: minmax(0, 1fr); }
-  #results { grid-area: 1 / 1; list-style: none; margin: 0; padding: 6px; overflow: auto; scrollbar-width: thin; scrollbar-color: light-dark(#0000003d, #ffffff3d) transparent; }
-  body.overlay #results { max-height: calc(44px * 8 + 12px); }
-  #results li { height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 10px; color: var(--muted); cursor: default; user-select: none; }
-  #results li:hover:not(.sel, .none) { background: var(--hover); }
-  #results li.sel { background: var(--fg); color: light-dark(#ffffffb3, #000000a6); }
-  .name { flex: none; max-width: 60%; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  li.sel .name { color: var(--bg); }
-  .name mark { background: none; color: inherit; font-weight: 650; }
-  .path { margin-left: auto; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #results { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; scrollbar-width: thin; scrollbar-color: light-dark(#0000004d, #ffffff4d) transparent; }
+  body.overlay #results { flex: none; max-height: 436px; }
+  body.overlay.empty :is(#results, footer) { display: none; }
+  .head { font-size: 12px; font-weight: 600; padding: 10px 12px 4px; }
+  .head:first-child { padding-top: 0; }
+  .row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 8px 4px 12px; border-radius: 4px; cursor: default; user-select: none; }
+  .row:hover { background: var(--hover); }
+  .row.sel { background: var(--pick); }
+  .row.sel::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: var(--acc); }
+  .row.big { min-height: 56px; }
+  .row.big .name { font-size: 15px; font-weight: 600; }
+  .text { flex: 1; min-width: 0; }
+  .name, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name mark { background: none; color: inherit; font-weight: 600; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .acts { display: flex; gap: 2px; }
+  .acts button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 4px; background: transparent; color: var(--muted); }
+  .acts button:hover { background: var(--hover); color: var(--fg); }
+  .acts button:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+  .none { padding: 28px 16px; text-align: center; color: var(--muted); }
+  .none b { display: block; color: var(--fg); font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
 
-  #detail { grid-area: 1 / 2; border-left: 1px solid var(--line); padding: 18px; overflow: auto; display: flex; flex-direction: column; }
-  .hero { text-align: center; padding: 8px 0 16px; border-bottom: 1px solid var(--line); }
-  .hero .icon { margin-bottom: 10px; }
-  .dname { font-size: 16px; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
-  .dkind { font-size: 12px; color: var(--muted); }
-  #detail dl { margin: 12px 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; }
-  #detail dt { color: var(--muted); }
-  #detail dd { margin: 0; overflow-wrap: break-word; font-variant-numeric: tabular-nums; }
-  .actions { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
-  .actions button { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: default; }
-  .actions button:hover { background: var(--hover); }
-  .actions button:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
-  .actions .icon { color: var(--acc); }
-  .actions kbd { margin-left: auto; border: 0; background: none; padding: 0; color: var(--muted); }
-
-  #info { grid-row: 2; grid-column: 1 / -1; margin: 0; padding: 8px 20px; border-top: 1px solid var(--line); font: 12px/1.5 "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
-  footer { grid-row: 3; grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; }
-  footer kbd { margin-right: 4px; }
+  #info { flex: none; margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); font: 12px/1.5 "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+  footer { flex: none; display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; }
   #status { margin-right: auto; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 
-  #menu { position: fixed; display: none; min-width: 220px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); z-index: 2; }
-  #menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-radius: 6px; background: none; }
+  #menu { position: fixed; display: none; min-width: 220px; padding: 4px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .2); z-index: 2; }
+  #menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-radius: 4px; background: none; }
   #menu button:hover { background: var(--hover); }
   #menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 
-  @keyframes enter { from { opacity: 0; transform: translateY(-6px); } }
-  @keyframes fade { from { opacity: 0; } }
-  body.overlay main.enter { animation: enter 200ms cubic-bezier(.16, 1, .3, 1); }
-  body.glass main.enter { animation-name: fade; }
+  @keyframes enter { from { opacity: 0; } }
+  body.overlay main.enter { animation: enter 140ms ease-out; }
   @media (prefers-reduced-motion: reduce) { body.overlay main.enter { animation: none; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="bar">
-    <input id="q" placeholder="Search files, folders and apps" aria-label="Search" autofocus spellcheck="false" autocomplete="off">
+  <label class="search">
+    <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+    <input id="q" placeholder="Search apps, files and folders" aria-label="Search" autofocus spellcheck="false" autocomplete="off">
     <span id="count"></span>
-  </div>
-  <div class="panel" id="panel">
-    <ul id="results" role="listbox"></ul>
-    <aside id="detail" hidden></aside>
-    <pre id="info" hidden></pre>
-    <footer>
-      <span id="status">Type to search</span>
-      <span><kbd>↵</kbd>Open</span>
-      <span><kbd>Ctrl ↵</kbd>Show in folder</span>
-      <span><kbd>Esc</kbd><span id="esc-hint">Close</span></span>
-    </footer>
-  </div>
+  </label>
+  <div id="results" role="listbox" aria-label="Results"></div>
+  <pre id="info" hidden></pre>
+  <footer>
+    <span id="status">Type to search</span>
+    <span><kbd>↵</kbd>Open</span>
+    <span><kbd>Ctrl ↵</kbd>Show in folder</span>
+    <span><kbd>Esc</kbd><span id="esc-hint">Close</span></span>
+  </footer>
 </main>
 <div id="menu"></div>
 <script>
@@ -110,9 +97,12 @@ const isOverlay = win.label === 'overlay';
 document.body.classList.toggle('overlay', isOverlay);
 
 const $ = (selector) => document.querySelector(selector);
-const input = $('#q'), list = $('#results'), panel = $('#panel'), detail = $('#detail'), count = $('#count'), status = $('#status'), menu = $('#menu'), info = $('#info');
+const input = $('#q'), list = $('#results'), count = $('#count'), status = $('#status'), menu = $('#menu'), info = $('#info');
 $('#esc-hint').textContent = isOverlay ? 'Close' : 'Clear';
-let items = [], selected = 0, latest = 0, terms = [];
+let items = [], visible = [], rows = [], selected = 0, latest = 0, terms = [], poll = 0;
+const PER_GROUP = isOverlay ? 5 : 25;
+const GROUPS = [['app', 'Apps'], ['folder', 'Folders'], ['doc', 'Documents'], ['media', 'Photos, video & music'], ['other', 'Other files']];
+const groupOf = (kind) => ['app', 'folder', 'doc'].includes(kind) ? kind : ['image', 'video', 'audio'].includes(kind) ? 'media' : 'other';
 
 const EXT_KIND = {
   exe: 'app', lnk: 'app', msi: 'app', bat: 'app', cmd: 'app', url: 'app',
@@ -142,8 +132,12 @@ const ICONS = {
 };
 
 const extOf = (name) => { const dot = name.lastIndexOf('.'); return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''; };
-const kindOf = (item) => item.isDir ? 'folder' : (EXT_KIND[extOf(item.name)] || 'file');
 const displayName = (item) => item.name.replace(/\.lnk$/i, '');
+const kindOf = (item) => {
+  if (item.isDir) return 'folder';
+  const ext = extOf(item.name);
+  return ext === 'lnk' ? EXT_KIND[extOf(displayName(item))] || 'app' : EXT_KIND[ext] || 'file';
+};
 const parentOf = (path) => path.slice(0, path.lastIndexOf('\\')) || path;
 const middle = (text, max) => text.length <= max ? text : `${text.slice(0, Math.ceil(max * 0.35))}…${text.slice(text.length - Math.floor(max * 0.65) + 1)}`;
 
@@ -190,59 +184,86 @@ const formatSize = (bytes) => {
   return `${bytes.toFixed(i ? 1 : 0)} ${units[i]}`;
 };
 const formatDate = (secs) => secs ? new Date(secs * 1000).toLocaleString() : '—';
-function relative(secs) {
-  if (!secs) return '—';
-  const hours = (Date.now() / 1000 - secs) / 3600;
-  if (hours < 1) return 'just now';
-  if (hours < 24) return `${Math.round(hours)} h ago`;
-  if (hours < 24 * 7) return `${Math.round(hours / 24)} d ago`;
-  return new Date(secs * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-}
-const breakable = (path) => path.split('\\').flatMap((part, i) => i ? ['\\', h('wbr'), part] : [part]);
-
-async function search() {
+async function search(keepSelection = false) {
   const ticket = ++latest;
-  const query = input.value;
-  const result = query.trim() ? await invoke('search', { query, limit: 200 }) : null;
+  clearTimeout(poll);
+  const query = input.value.trim();
+  let result = null;
+  try {
+    result = query ? await invoke('search', { query: input.value, limit: 200 }) : null;
+  } catch (error) {
+    if (ticket !== latest) return;
+    items = [];
+    render(false);
+    status.textContent = `Search failed: ${error}`;
+    return;
+  }
   if (ticket !== latest) return;
   terms = nameTerms(query);
   items = result?.items ?? [];
-  selected = 0;
-  render();
-  count.textContent = result ? result.total.toLocaleString() : '';
-  status.textContent = result
-    ? `${result.millis.toFixed(1)} ms · ${result.indexed.toLocaleString()} indexed${result.indexing ? ' · refreshing index…' : ''}`
-    : 'Type to search';
+  render(keepSelection);
+  count.textContent = result ? `${result.total.toLocaleString()} found` : '';
+  status.textContent = !result ? 'Type to search'
+    : result.indexing ? `${result.indexed.toLocaleString()} files · updating the index, results fill in as it goes`
+    : `${result.millis.toFixed(1)} ms · ${result.indexed.toLocaleString()} files indexed`;
+  if (result?.indexing) poll = setTimeout(() => search(true), 1000);
 }
 
-function render() {
-  const hasQuery = input.value.trim() !== '';
-  panel.hidden = isOverlay && !hasQuery;
-  list.replaceChildren(...(items.length ? items.map(row) : hasQuery ? [h('li', { class: 'none' }, 'No matches')] : []));
-  renderDetail();
-  fitWindow();
+function render(keepSelection) {
+  const query = input.value.trim();
+  const keep = keepSelection ? visible[selected]?.path : undefined;
+  document.body.classList.toggle('empty', !query);
+  visible = [];
+  rows = [];
+  const nodes = [];
+  const add = (item, big) => {
+    const node = row(item, visible.push(item) - 1, big);
+    rows.push(node);
+    nodes.push(node);
+  };
+  const head = (label) => nodes.push(h('div', { class: 'head' }, label));
+  if (query && !items.length) {
+    nodes.push(h('div', { class: 'none' }, h('b', {}, `No results for “${query}”`), 'Try ext:pdf, type:image or in:downloads'));
+  } else if (items.length) {
+    const [best, ...rest] = items;
+    head('Best match');
+    add(best, true);
+    for (const [key, label] of GROUPS) {
+      const group = rest.filter((item) => groupOf(kindOf(item)) === key).slice(0, PER_GROUP);
+      if (!group.length) continue;
+      head(label);
+      group.forEach((item) => add(item, false));
+    }
+  }
+  list.replaceChildren(...nodes);
+  selected = -1;
+  select(Math.max(0, visible.findIndex((item) => item.path === keep)));
 }
 
 let fittedHeight = 0;
 function fitWindow() {
   if (!isOverlay) return;
-  const padding = getComputedStyle(document.body);
-  const height = Math.ceil($('main').getBoundingClientRect().height + parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom));
+  const height = Math.ceil($('main').getBoundingClientRect().height);
   if (height === fittedHeight) return;
   fittedHeight = height;
   win.setSize(new window.__TAURI__.dpi.LogicalSize(innerWidth, height));
 }
 
-function row(item, i) {
-  return h('li', {
-    class: i === selected ? 'sel' : '',
+function row(item, i, big) {
+  const kind = kindOf(item);
+  return h('div', {
+    class: big ? 'row big' : 'row',
     role: 'option',
     title: item.path,
     onclick: () => select(i),
     ondblclick: () => run(() => invoke('open', { path: item.path })),
     oncontextmenu: (event) => { event.preventDefault(); select(i); showMenu(item, event.clientX, event.clientY); },
-    onmousedown: (event) => event.button === 0 && dragOnMove(item, event),
-  }, icon(kindOf(item), 16), h('span', { class: 'name' }, highlight(displayName(item), terms)), h('span', { class: 'path' }, middle(parentOf(item.path), 52)));
+    onmousedown: (event) => event.button === 0 && !event.target.closest('button') && dragOnMove(item, event),
+  },
+  icon(kind, big ? 32 : 20, TINT[kind]),
+  h('div', { class: 'text' },
+    h('div', { class: 'name' }, highlight(displayName(item), terms)),
+    h('div', { class: 'sub' }, big ? `${KIND_LABEL[kind]} · ${middle(parentOf(item.path), 70)}` : middle(parentOf(item.path), 80))));
 }
 
 const quickActions = (item) => [
@@ -252,28 +273,21 @@ const quickActions = (item) => [
   ['Copy path', 'Ctrl Shift C', 'copy', () => invoke('copy_text', { text: item.path })],
 ].filter(Boolean);
 
-function renderDetail() {
-  const item = items[selected];
-  detail.hidden = !item;
-  if (!item) return;
-  const kind = kindOf(item);
-  detail.replaceChildren(
-    h('div', { class: 'hero' }, icon(kind, 56, TINT[kind]), h('div', { class: 'dname' }, displayName(item)), h('div', { class: 'dkind' }, KIND_LABEL[kind])),
-    h('dl', {},
-      h('dt', {}, 'Location'), h('dd', {}, breakable(parentOf(item.path))),
-      !item.isDir && [h('dt', {}, 'Size'), h('dd', {}, formatSize(item.size))],
-      h('dt', {}, 'Modified'), h('dd', {}, relative(item.modified))),
-    h('div', { class: 'actions' }, quickActions(item).map(([label, keys, name, action]) =>
-      h('button', { onclick: () => run(action) }, icon(name, 16), label, h('kbd', {}, keys)))),
-  );
-}
+const inlineActions = (item) => h('div', { class: 'acts' }, quickActions(item).map(([label, keys, name, action]) =>
+  h('button', { title: `${label}  ${keys}`, 'aria-label': label, onclick: (event) => { event.stopPropagation(); run(action); } }, icon(name, 16))));
 
 function select(i) {
-  if (!items.length) return;
-  selected = Math.max(0, Math.min(items.length - 1, i));
-  [...list.children].forEach((li, j) => li.classList.toggle('sel', j === selected));
-  list.children[selected]?.scrollIntoView({ block: 'nearest' });
-  renderDetail();
+  if (!visible.length) { fitWindow(); return; }
+  const next = Math.max(0, Math.min(visible.length - 1, i));
+  if (next !== selected) {
+    rows[selected]?.classList.remove('sel');
+    rows[selected]?.querySelector('.acts')?.remove();
+    selected = next;
+    rows[selected].classList.add('sel');
+    rows[selected].setAttribute('aria-selected', 'true');
+    rows[selected].append(inlineActions(visible[selected]));
+  }
+  rows[selected].scrollIntoView({ block: 'nearest' });
   fitWindow();
 }
 
@@ -295,7 +309,6 @@ async function run(action) {
 function show(text) {
   info.textContent = text;
   info.hidden = !text;
-  if (text) panel.hidden = false;
   fitWindow();
 }
 
@@ -351,13 +364,10 @@ function showMenu(item, x, y) {
 
 const hideMenu = () => { menu.style.display = 'none'; };
 addEventListener('click', (event) => { if (!menu.contains(event.target)) hideMenu(); });
-addEventListener('mousedown', (event) => {
-  if (isOverlay && [document.documentElement, document.body, $('main')].includes(event.target)) win.hide();
-});
 
 input.addEventListener('input', () => { show(''); search(); });
 addEventListener('keydown', (event) => {
-  const item = items[selected];
+  const item = visible[selected];
   if (event.key === 'ArrowDown') { select(selected + 1); event.preventDefault(); }
   else if (event.key === 'ArrowUp') { select(selected - 1); event.preventDefault(); }
   else if (event.key === 'Enter' && item) run(() => invoke(event.ctrlKey && event.shiftKey ? 'run_as_admin' : event.ctrlKey ? 'reveal' : 'open', { path: item.path }));
@@ -387,7 +397,7 @@ window.__TAURI__.event.listen('overlay-shown', () => {
   input.select();
 });
 
-render();
+render(false);
 </script>
 </body>
 </html>

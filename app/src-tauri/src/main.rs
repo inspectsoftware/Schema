@@ -14,6 +14,13 @@ use tauri::{App, AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow, W
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if args.iter().any(|arg| arg == "--search") {
+                toggle_overlay(app);
+            } else {
+                show_main(app);
+            }
+        }))
         .manage(engine::Engine::start())
         .manage(Settings::load())
         .setup(|app| {
@@ -23,12 +30,16 @@ fn main() {
                 let _ = handle.run_on_main_thread(move || toggle_overlay(&app));
             });
             tray(app)?;
-            if !std::env::args().any(|arg| arg == "--tray") {
-                show_main(app.handle());
-            }
             if let Some(overlay) = app.get_webview_window("overlay") {
                 set_memory_target(&overlay, true);
                 apply_effect(&overlay, app.state::<Settings>().get().transparent);
+                round_corners(&overlay);
+            }
+            let args: Vec<String> = std::env::args().collect();
+            if args.iter().any(|arg| arg == "--search") {
+                toggle_overlay(app.handle());
+            } else if !args.iter().any(|arg| arg == "--tray") {
+                show_main(app.handle());
             }
             Ok(())
         })
@@ -37,6 +48,11 @@ fn main() {
                 let _ = window.hide();
                 if let Some(overlay) = window.app_handle().get_webview_window("overlay") {
                     set_memory_target(&overlay, true);
+                }
+            }
+            WindowEvent::Resized(_) if window.label() == "overlay" => {
+                if let Some(overlay) = window.app_handle().get_webview_window("overlay") {
+                    round_corners(&overlay);
                 }
             }
             WindowEvent::Destroyed if window.label() == "main" && !window.state::<Settings>().get().keep_in_tray => {
@@ -96,6 +112,25 @@ fn apply_effect(overlay: &WebviewWindow, transparent: bool) {
     let _ = overlay.set_effects(transparent.then(|| EffectsBuilder::new().effect(effect).build()));
 }
 
+const CORNER_RADIUS: f64 = 8.0;
+
+fn round_corners(overlay: &WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
+    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
+    let (Ok(handle), Ok(size), Ok(scale)) = (overlay.hwnd(), overlay.inner_size(), overlay.scale_factor()) else { return };
+    let hwnd = HWND(handle.0);
+    unsafe {
+        if windows_version::OsVersion::current().build >= 22000 {
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&DWMWCP_ROUND as *const DWM_WINDOW_CORNER_PREFERENCE).cast(), 4);
+        } else {
+            let diameter = (CORNER_RADIUS * 2.0 * scale).round() as i32;
+            let region = CreateRoundRectRgn(0, 0, size.width as i32 + 1, size.height as i32 + 1, diameter, diameter);
+            SetWindowRgn(hwnd, Some(region), true);
+        }
+    }
+}
+
 fn change_setting(app: &AppHandle, id: &str) {
     let values = app.state::<Settings>().update(|values| match id {
         "keep" => values.keep_in_tray = !values.keep_in_tray,
@@ -135,6 +170,7 @@ fn set_memory_target(window: &WebviewWindow, low: bool) {
 }
 
 fn tray(app: &App) -> tauri::Result<()> {
+    let search = MenuItem::with_id(app, "search", "Search  (Tab+S)", true, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", "Open Schema", true, None::<&str>)?;
     let values = app.state::<Settings>().get();
     let keep = CheckMenuItem::with_id(app, "keep", "Keep running in tray when closed", true, values.keep_in_tray, None::<&str>)?;
@@ -144,9 +180,10 @@ fn tray(app: &App) -> tauri::Result<()> {
     let (top, bottom) = (PredefinedMenuItem::separator(app)?, PredefinedMenuItem::separator(app)?);
     let mut builder = TrayIconBuilder::new()
         .tooltip("Schema  (Tab+S)")
-        .menu(&Menu::with_items(app, &[&show, &top, &keep, &transparent, &dark, &bottom, &quit])?)
+        .menu(&Menu::with_items(app, &[&search, &show, &top, &keep, &transparent, &dark, &bottom, &quit])?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
+            "search" => toggle_overlay(app),
             "show" => show_main(app),
             id @ ("keep" | "transparent" | "dark") => change_setting(app, id),
             "quit" => app.exit(0),

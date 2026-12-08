@@ -5,7 +5,7 @@ mod query;
 pub mod store;
 pub mod watch;
 
-pub use index::{Index, Results, Usage, refresh};
+pub use index::{Index, Results, Usage, refresh, refresh_tree};
 pub use notify::RecommendedWatcher;
 pub use query::{Query, Range};
 

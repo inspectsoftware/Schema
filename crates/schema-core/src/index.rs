@@ -521,17 +521,6 @@ impl Index {
         id
     }
 
-    fn walk_into(&mut self, dir: &Path, id: u32) {
-        let mut listing = Listing::default();
-        listing.read(dir);
-        for item in &listing.items {
-            let name = listing.name(item);
-            let child = self.add_child(id, name, item.is_dir, item.size, item.mtime);
-            if item.is_dir {
-                self.walk_into(&dir.join(name), child);
-            }
-        }
-    }
 
     fn delete_tree(&mut self, id: u32) {
         let mut stack = vec![id];
@@ -557,22 +546,24 @@ impl Index {
         fresh
     }
 
-    pub fn upsert(&mut self, path: &str) {
-        let Ok(md) = std::fs::symlink_metadata(path) else { return self.remove(path) };
+    /// Records the current state of `path`. Returns the path again when it is a directory that was
+    /// just added, whose contents still have to be listed with [`refresh_tree`].
+    pub fn upsert(&mut self, path: &str) -> Option<PathBuf> {
+        let Ok(md) = std::fs::symlink_metadata(path) else {
+            self.remove(path);
+            return None;
+        };
         let (size, mtime) = stats(&md);
         if let Some(id) = self.find(path) {
             self.size[id as usize] = size;
             self.mtime[id as usize] = mtime;
-            return;
+            return None;
         }
         let file = Path::new(path);
-        let (Some(parent), Some(name)) = (file.parent(), file.file_name()) else { return };
-        let parent = parent.to_string_lossy();
-        let Some(pid) = self.find(&parent) else { return self.upsert(&parent) };
-        let id = self.add_child(pid, &name.to_string_lossy(), md.is_dir(), size, mtime);
-        if md.is_dir() && !md.is_symlink() {
-            self.walk_into(file, id);
-        }
+        let (parent, name) = (file.parent()?, file.file_name()?);
+        let pid = self.find(&parent.to_string_lossy())?;
+        self.add_child(pid, &name.to_string_lossy(), md.is_dir(), size, mtime);
+        (md.is_dir() && !md.is_symlink()).then(|| file.to_path_buf())
     }
 
     pub fn remove(&mut self, path: &str) {
@@ -581,15 +572,20 @@ impl Index {
         }
     }
 
-    pub fn rename(&mut self, from: &str, to: &str) {
+    /// Moves `from` to `to`, or records `to` like [`Index::upsert`] when `from` is not indexed.
+    pub fn rename(&mut self, from: &str, to: &str) -> Option<PathBuf> {
         let Some(id) = self.find(from) else { return self.upsert(to) };
         if let Some(existing) = self.find(to).filter(|&existing| existing != id) {
             self.delete_tree(existing);
         }
         let target = Path::new(to);
-        let (Some(parent), Some(name)) = (target.parent(), target.file_name()) else { return };
-        let Some(pid) = self.find(&parent.to_string_lossy()) else { return self.remove(from) };
+        let (parent, name) = (target.parent()?, target.file_name()?);
+        let Some(pid) = self.find(&parent.to_string_lossy()) else {
+            self.remove(from);
+            return None;
+        };
         self.relink(id, pid, &name.to_string_lossy());
+        None
     }
 
     fn sync_dir(&mut self, id: u32, listing: &Listing) -> Vec<(usize, u32)> {
@@ -727,6 +723,19 @@ pub fn refresh(shared: &SharedIndex, roots: &[PathBuf]) {
     shared.write().compact();
 }
 
+/// Lists `dir` and everything below it into the index, holding the write lock for one directory at a time.
+pub fn refresh_tree(shared: &SharedIndex, dir: PathBuf) {
+    let mut listing = Listing::default();
+    let mut pending = vec![dir];
+    while let Some(dir) = pending.pop() {
+        listing.read(&dir);
+        let mut index = shared.write();
+        let Some(id) = index.find(&dir.to_string_lossy()) else { continue };
+        let found = index.sync_dir(id, &listing);
+        pending.extend(found.into_iter().map(|(item, _)| dir.join(listing.name(&listing.items[item]))));
+    }
+}
+
 fn refresh_dir<'s>(scope: &rayon::Scope<'s>, shared: &'s SharedIndex, dir: PathBuf, id: u32) {
     let descend: Vec<(PathBuf, u32)> = LISTING.with_borrow_mut(|listing| {
         listing.read(&dir);
@@ -770,7 +779,7 @@ mod tests {
     fn scans_searches_and_tracks_changes() {
         let root = tree();
         let shared = SharedIndex::default();
-        refresh(&shared, &[root.clone()]);
+        refresh(&shared, std::slice::from_ref(&root));
         let mut index = shared.write();
 
         assert_eq!(names(&index, "ALPHA"), ["alpha.exe", "Alpha Report.pdf"]);
@@ -789,10 +798,15 @@ mod tests {
         assert_eq!(index.find(&s(&root.join("DOCS").join("Sub"))), index.find(&s(&root.join("docs").join("sub"))));
         assert_eq!(index.usage(&s(&root.join("docs"))), Some(Usage { bytes: 7, files: 2, dirs: 1 }));
 
-        fs::create_dir(root.join("new")).unwrap();
+        fs::create_dir_all(root.join("new").join("inner")).unwrap();
         fs::write(root.join("new").join("fresh.txt"), b"").unwrap();
-        index.upsert(&s(&root.join("new").join("fresh.txt")));
+        assert_eq!(index.upsert(&s(&root.join("new").join("fresh.txt"))), None);
+        let new = index.upsert(&s(&root.join("new"))).unwrap();
+        drop(index);
+        refresh_tree(&shared, new);
+        let mut index = shared.write();
         assert_eq!(names(&index, "fresh"), ["fresh.txt"]);
+        assert_eq!(names(&index, "inner"), ["inner"]);
 
         fs::rename(root.join("docs"), root.join("new").join("Moved")).unwrap();
         index.rename(&s(&root.join("docs")), &s(&root.join("new").join("Moved")));
@@ -803,6 +817,7 @@ mod tests {
         index.remove(&s(&root.join("new")));
         assert!(names(&index, "deep").is_empty());
         assert!(names(&index, "fresh").is_empty());
+        assert!(names(&index, "inner").is_empty());
         assert_eq!(index.len(), 4);
 
         let file = root.join("index.bin");
@@ -815,7 +830,7 @@ mod tests {
         fs::write(root.join("docs2.txt"), b"x").unwrap();
         fs::remove_file(root.join("alpha.exe")).unwrap();
         fs::rename(root.join("Alpha Report.pdf"), root.join("ALPHA REPORT.pdf")).unwrap();
-        refresh(&shared, &[root.clone()]);
+        refresh(&shared, std::slice::from_ref(&root));
         let index = shared.read();
         assert_eq!(names(&index, "alpha"), ["ALPHA REPORT.pdf"]);
         assert_eq!(names(&index, "docs2"), ["docs2.txt"]);
