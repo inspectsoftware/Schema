@@ -22,9 +22,10 @@ A Rust in-memory index answers queries over millions of files in about 2 ms, wit
 
 - Overlay is a transparent, frameless, always-on-top window; the main window is optional.
 - Keyboard first: arrows, Enter, Ctrl+Enter, Esc must cover the core loop.
-- Low memory: the UI must stay light (plain HTML/CSS/JS today, Svelte later).
-- Follows the system light/dark theme.
+- Low memory: the UI must stay light (plain HTML, CSS and JS, no build step).
+- Light theme by default and frosted glass always, whatever the Windows appearance settings; both can be changed in the settings panel.
 
 ## Decisions
 
-- Overlay visual direction (2026-12-08): rounded search bar, single-line results, detail pane with quick actions (prototype variant D, a mix of the "Bar" and "Fluent" variants). Chosen over a Fluent grouped panel, a minimal bar alone, and a top drop-down console.
+- Overlay visual direction (2026-12-08): one frosted Fluent panel with a search box, a best match, then results grouped into apps, folders, documents, media and other files, with inline actions on the selected row (prototype variant E). Replaced variant D (pill search bar and detail pane), which read as a plain square on Windows 10.
+- Appearance (2026-12-08): Schema ignores the Windows theme and transparency settings; it is light and frosted by default, with a settings panel behind a gear in the bottom bar. The main window has its own title bar inside the UI.

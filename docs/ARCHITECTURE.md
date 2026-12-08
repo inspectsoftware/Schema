@@ -15,6 +15,7 @@ app/src-tauri          desktop app
   engine.rs            load snapshot -> watch -> background in-place refresh -> save
   commands.rs          every action the UI can call
   hotkey.rs            Tab+S low-level keyboard hook
+  settings.rs          settings.json next to the index
   shell.rs             native Explorer context menu + drag out
 app/ui                 the interface: one HTML file, no build step
 ```
@@ -33,6 +34,10 @@ app/ui                 the interface: one HTML file, no build step
 | Desktop shell | Tauri 2 | Rust backend plus a web UI in WebView2: about a 10 MB binary instead of Electron's 150 MB. Tray, transparent frameless windows and an installer built in. |
 | Global hotkey | Raw Win32 low-level keyboard hook (`windows` crate) | Tab is not a modifier, so `RegisterHotKey` cannot do Tab+S. The hook swallows Tab, fires on S, and replays Tab when S is not pressed. |
 | OS actions | `windows` (ShellExecuteEx, IContextMenu, SHDoDragDrop), `trash`, `clipboard-win`, `sha2` | Native Explorer behavior: Recycle Bin, real file copy and paste, drag out to any app, the full Explorer right-click menu. |
+
+## Windows and appearance
+
+Both windows are frameless and transparent. The frosted look is Tauri's window effect: Blur on Windows 10 (it works even when Windows transparency effects are off) and Acrylic on Windows 11 22H2+ when they are on. The overlay gets rounded corners from DWM on Windows 11 and from a window region on Windows 10, and resizes itself to fit its results. A second launch is forwarded to the running copy by `tauri-plugin-single-instance`.
 
 ## Memory
 
