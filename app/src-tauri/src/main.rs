@@ -3,15 +3,18 @@
 mod commands;
 mod engine;
 mod hotkey;
+mod settings;
 mod shell;
 
-use tauri::menu::{Menu, MenuItem};
+use settings::Settings;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Emitter, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 fn main() {
     tauri::Builder::default()
         .manage(engine::Engine::start())
+        .manage(Settings::load())
         .setup(|app| {
             let handle = app.handle().clone();
             hotkey::install(move || {
@@ -19,7 +22,9 @@ fn main() {
                 let _ = handle.run_on_main_thread(move || toggle_overlay(&app));
             });
             tray(app)?;
-            show_main(app.handle());
+            if !std::env::args().any(|arg| arg == "--tray") {
+                show_main(app.handle());
+            }
             if let Some(overlay) = app.get_webview_window("overlay") {
                 set_memory_target(&overlay, true);
             }
@@ -31,6 +36,9 @@ fn main() {
                 if let Some(overlay) = window.app_handle().get_webview_window("overlay") {
                     set_memory_target(&overlay, true);
                 }
+            }
+            WindowEvent::Destroyed if window.label() == "main" && !window.state::<Settings>().keep_in_tray() => {
+                window.app_handle().exit(0);
             }
             _ => {}
         })
@@ -97,13 +105,19 @@ fn set_memory_target(window: &WebviewWindow, low: bool) {
 
 fn tray(app: &App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Open Schema", true, None::<&str>)?;
+    let keep_in_tray = app.state::<Settings>().keep_in_tray();
+    let keep = CheckMenuItem::with_id(app, "keep", "Keep running in tray when closed", true, keep_in_tray, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(app)?;
     let mut builder = TrayIconBuilder::new()
         .tooltip("Schema  (Tab+S)")
-        .menu(&Menu::with_items(app, &[&show, &quit])?)
+        .menu(&Menu::with_items(app, &[&show, &keep, &separator, &quit])?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
+            "keep" => {
+                let _ = app.state::<Settings>().toggle_keep_in_tray();
+            }
             "quit" => app.exit(0),
             _ => {}
         })

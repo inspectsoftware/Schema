@@ -57,15 +57,20 @@ cd Schema
 cargo run --release -p schema
 ```
 
-Schema starts in the system tray. The first run indexes all fixed drives in the background; search works while it runs.
+Schema opens its main window and puts an icon in the system tray. The first run indexes all fixed drives in the background; search works while it runs.
 
-To build an installer, use the Tauri CLI:
+Closing the main window keeps Schema running in the tray, so Tab+S keeps working. To quit when the window closes instead, untick **Keep running in tray when closed** in the tray icon's menu. Start it with `--tray` to skip the main window.
+
+### Installer
+
+The installer is built with [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 
 ```powershell
-cargo install tauri-cli
-cd app/src-tauri
-cargo tauri build
+cargo build --release -p schema
+iscc installer\schema.iss
 ```
+
+This writes `target\installer\Schema-<version>-setup.exe`. It installs per user without admin rights (an all-users install is offered too), can start Schema at sign-in in the tray, closes a running copy before upgrading or uninstalling, and warns if the WebView2 runtime is missing. Uninstalling also removes the index and settings in `%LOCALAPPDATA%\Schema`.
 
 ## Command line
 
@@ -86,6 +91,7 @@ The index lives in `%LOCALAPPDATA%\Schema\index.bin`.
 crates/schema-core   search engine library and CLI (no UI)
 app/src-tauri        desktop app: tray, overlay window, Tab+S hook, shell actions
 app/ui               the interface (plain HTML, CSS and JS)
+installer            Inno Setup script
 docs                 architecture notes and design context
 ```
 
