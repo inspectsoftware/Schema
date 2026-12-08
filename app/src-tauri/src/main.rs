@@ -6,8 +6,8 @@ mod hotkey;
 mod settings;
 mod shell;
 
-use settings::Settings;
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use settings::{Settings, Values};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::window::{Effect, EffectsBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -77,6 +77,7 @@ fn main() {
             commands::shell_menu,
             commands::drag_out,
             commands::settings,
+            commands::update_settings,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Schema");
@@ -107,9 +108,19 @@ fn place_overlay(overlay: &WebviewWindow) {
     let _ = overlay.set_position(PhysicalPosition::new(x, y));
 }
 
-fn apply_effect(overlay: &WebviewWindow, transparent: bool) {
-    let effect = if windows_version::OsVersion::current().build >= 22621 { Effect::Acrylic } else { Effect::Blur };
-    let _ = overlay.set_effects(transparent.then(|| EffectsBuilder::new().effect(effect).build()));
+fn apply_effect(window: &WebviewWindow, transparent: bool) {
+    let acrylic = windows_version::OsVersion::current().build >= 22621 && settings::windows_transparency_enabled();
+    let effect = if acrylic { Effect::Acrylic } else { Effect::Blur };
+    let _ = window.set_effects(transparent.then(|| EffectsBuilder::new().effect(effect).build()));
+}
+
+pub fn update_settings(app: &AppHandle, values: Values) -> Values {
+    let values = app.state::<Settings>().update(|current| *current = values);
+    for window in app.webview_windows().values() {
+        apply_effect(window, values.transparent);
+    }
+    let _ = app.emit("settings-changed", values);
+    values
 }
 
 const CORNER_RADIUS: f64 = 8.0;
@@ -131,24 +142,13 @@ fn round_corners(overlay: &WebviewWindow) {
     }
 }
 
-fn change_setting(app: &AppHandle, id: &str) {
-    let values = app.state::<Settings>().update(|values| match id {
-        "keep" => values.keep_in_tray = !values.keep_in_tray,
-        "transparent" => values.transparent = !values.transparent,
-        _ => values.dark = !values.dark,
-    });
-    if let Some(overlay) = app.get_webview_window("overlay") {
-        apply_effect(&overlay, values.transparent);
-    }
-    let _ = app.emit("settings-changed", values);
-}
-
 fn show_main(app: &AppHandle) {
     let main = app.get_webview_window("main").or_else(|| {
         let config = app.config().app.windows.iter().find(|w| w.label == "main")?;
         WebviewWindowBuilder::from_config(app, config).ok()?.build().ok()
     });
     if let Some(main) = main {
+        apply_effect(&main, app.state::<Settings>().get().transparent);
         let _ = main.unminimize();
         let _ = main.show();
         let _ = main.set_focus();
@@ -172,20 +172,15 @@ fn set_memory_target(window: &WebviewWindow, low: bool) {
 fn tray(app: &App) -> tauri::Result<()> {
     let search = MenuItem::with_id(app, "search", "Search  (Tab+S)", true, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", "Open Schema", true, None::<&str>)?;
-    let values = app.state::<Settings>().get();
-    let keep = CheckMenuItem::with_id(app, "keep", "Keep running in tray when closed", true, values.keep_in_tray, None::<&str>)?;
-    let transparent = CheckMenuItem::with_id(app, "transparent", "Transparent overlay", true, values.transparent, None::<&str>)?;
-    let dark = CheckMenuItem::with_id(app, "dark", "Dark theme", true, values.dark, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let (top, bottom) = (PredefinedMenuItem::separator(app)?, PredefinedMenuItem::separator(app)?);
+    let separator = PredefinedMenuItem::separator(app)?;
     let mut builder = TrayIconBuilder::new()
         .tooltip("Schema  (Tab+S)")
-        .menu(&Menu::with_items(app, &[&search, &show, &top, &keep, &transparent, &dark, &bottom, &quit])?)
+        .menu(&Menu::with_items(app, &[&search, &show, &separator, &quit])?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "search" => toggle_overlay(app),
             "show" => show_main(app),
-            id @ ("keep" | "transparent" | "dark") => change_setting(app, id),
             "quit" => app.exit(0),
             _ => {}
         })

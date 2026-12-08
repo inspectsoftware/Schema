@@ -8,7 +8,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use schema_core::{Query, Usage};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{State, WebviewWindow};
+use tauri::{AppHandle, State, WebviewWindow};
 use windows::Win32::UI::Shell::{SEE_MASK_INVOKEIDLIST, SHELLEXECUTEINFOW, ShellExecuteExW};
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR};
@@ -236,4 +236,9 @@ pub fn drag_out(window: WebviewWindow, path: String) -> Outcome {
 #[tauri::command]
 pub fn settings(settings: State<'_, Settings>) -> Values {
     settings.get()
+}
+
+#[tauri::command]
+pub fn update_settings(app: AppHandle, values: Values) -> Values {
+    crate::update_settings(&app, values)
 }

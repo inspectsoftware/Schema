@@ -61,7 +61,7 @@ cargo run --release -p schema
 
 Schema opens its main window and puts an icon in the system tray. The first run indexes all fixed drives in the background; search works while it runs.
 
-Closing the main window keeps Schema running in the tray, so Tab+S keeps working. The tray menu also has **Search** to open the overlay with the mouse. Only one copy runs at a time: starting Schema again brings up its window instead.
+Closing the main window keeps Schema running in the tray, so Tab+S keeps working. The tray menu has **Search** to open the overlay with the mouse, **Open Schema** and **Quit**. Only one copy runs at a time: starting Schema again brings up its window instead.
 
 | Flag | Effect |
 |---|---|
@@ -70,13 +70,13 @@ Closing the main window keeps Schema running in the tray, so Tab+S keeps working
 
 ### Settings
 
-Right-click the tray icon:
+Click the gear in the bottom bar of the window or the overlay:
 
 | Setting | Default | |
 |---|---|---|
-| Keep running in tray when closed | On | Off: closing the main window quits Schema |
-| Transparent overlay | On | Frosted, see-through overlay (Acrylic on Windows 11 22H2+, blur on older versions) |
-| Dark theme | Off | Light is the default |
+| Transparent windows | On | Frosted glass background, even when Windows transparency effects are off (Acrylic on Windows 11 22H2+ when they are on) |
+| Dark theme | Off | Light is the default, whatever the Windows theme |
+| Keep running in the tray | On | Off: closing the main window quits Schema |
 
 Settings are saved in `%LOCALAPPDATA%\Schema\settings.json`.
 

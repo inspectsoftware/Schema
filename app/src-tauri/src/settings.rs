@@ -17,6 +17,24 @@ impl Default for Values {
     }
 }
 
+pub fn windows_transparency_enabled() -> bool {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    use windows::core::w;
+    let (mut enabled, mut size) = (1u32, size_of::<u32>() as u32);
+    let _ = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+            w!("EnableTransparency"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut enabled).cast()),
+            Some(&mut size),
+        )
+    };
+    enabled != 0
+}
+
 pub struct Settings(Mutex<Values>);
 
 fn path() -> PathBuf {

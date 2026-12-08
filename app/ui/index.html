@@ -19,17 +19,24 @@
   :root.dark { color-scheme: dark; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
-  body { font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--surface); overflow: hidden; -webkit-font-smoothing: antialiased; }
-  body.overlay { background: transparent; }
+  body { font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--fg); background: transparent; overflow: hidden; -webkit-font-smoothing: antialiased; }
   button { font: inherit; color: inherit; }
   [hidden] { display: none !important; }
   ::selection { background: var(--acc); color: light-dark(#fff, #000); }
   kbd { font: 11px "Segoe UI", system-ui, sans-serif; padding: 1px 5px; margin-right: 4px; border-radius: 4px; border: 1px solid var(--line); background: var(--field); color: var(--fg); }
   .icon { display: inline-flex; flex: none; }
 
-  main { display: flex; flex-direction: column; height: 100%; }
-  body.overlay main { height: auto; background: var(--surface); border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; }
-  body.glass main { background: light-dark(rgb(243 243 243 / .93), rgb(32 32 32 / .86)); }
+  main { display: flex; flex-direction: column; height: 100%; background: var(--surface); }
+  body.overlay main { height: auto; border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; }
+  body.glass main { background: light-dark(rgb(243 243 243 / .84), rgb(32 32 32 / .76)); }
+
+  .titlebar { flex: none; height: 32px; display: flex; align-items: center; gap: 8px; padding-left: 12px; font-size: 12px; color: var(--muted); user-select: none; }
+  body.overlay .titlebar { display: none; }
+  .titlebar .grow { flex: 1; align-self: stretch; }
+  .titlebar button { width: 40px; height: 100%; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); }
+  .titlebar button:hover { background: var(--pick); color: var(--fg); }
+  .titlebar button.close:hover { background: #c42b1c; color: #fff; }
+  .titlebar + .search { margin-top: 4px; }
 
   .search { flex: none; margin: 12px; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 4px; background: var(--field); border: 1px solid var(--line); border-bottom-color: light-dark(#00000073, #ffffff8b); color: var(--muted); }
   .search:focus-within { background: light-dark(#ffffff, #1c1c1c); border-bottom-color: var(--acc); box-shadow: inset 0 -1px 0 var(--acc); }
@@ -39,7 +46,7 @@
 
   #results { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; scrollbar-width: thin; scrollbar-color: light-dark(#0000004d, #ffffff4d) transparent; }
   body.overlay #results { flex: none; max-height: 436px; }
-  body.overlay.empty :is(#results, footer) { display: none; }
+  body.overlay.empty #results { display: none; }
   .head { font-size: 12px; font-weight: 600; padding: 10px 12px 4px; }
   .head:first-child { padding-top: 0; }
   .row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 8px 4px 12px; border-radius: 4px; cursor: default; user-select: none; }
@@ -59,6 +66,29 @@
   .none { padding: 28px 16px; text-align: center; color: var(--muted); }
   .none b { display: block; color: var(--fg); font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
 
+  .welcome { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--muted); }
+  .welcome b { color: var(--fg); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .chips button { padding: 5px 12px; border-radius: 4px; border: 1px solid var(--stroke); background: var(--field); font: 13px "Cascadia Mono", Consolas, monospace; cursor: default; }
+  .chips button:hover { background: var(--pick); }
+  .chips button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+
+  #settings { flex: none; border-top: 1px solid var(--line); padding: 6px 8px 8px; }
+  #settings h2 { margin: 0; padding: 6px 12px 4px; font-size: 12px; font-weight: 600; }
+  .setting { display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-radius: 4px; }
+  .setting:hover { background: var(--hover); }
+  .setting span { flex: 1; min-width: 0; }
+  .setting small { display: block; font-size: 12px; color: var(--muted); }
+  .switch { appearance: none; position: relative; flex: none; width: 40px; height: 20px; margin: 0; border-radius: 10px; border: 1px solid var(--muted); background: transparent; transition: background-color 120ms, border-color 120ms; }
+  .switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: transform 150ms cubic-bezier(.16, 1, .3, 1); }
+  .switch:checked { background: var(--acc); border-color: var(--acc); }
+  .switch:checked::before { transform: translateX(20px); background: light-dark(#fff, #000); }
+  .switch:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  #about { padding: 6px 12px 0; font-size: 12px; color: var(--muted); }
+  #gear { width: 28px; height: 24px; margin-right: -8px; display: grid; place-items: center; border: 0; border-radius: 4px; background: transparent; color: var(--muted); }
+  #gear:hover, #gear[aria-expanded="true"] { background: var(--pick); color: var(--fg); }
+  #gear:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+
   #info { flex: none; margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); font: 12px/1.5 "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
   footer { flex: none; display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; }
   #status { margin-right: auto; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
@@ -75,18 +105,34 @@
 </head>
 <body>
 <main>
+  <header class="titlebar" data-tauri-drag-region>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" aria-hidden="true" data-tauri-drag-region><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span data-tauri-drag-region>Schema</span>
+    <span class="grow" data-tauri-drag-region></span>
+    <button id="minimize" title="Minimize" aria-label="Minimize"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button id="maximize" title="Maximize" aria-label="Maximize"></button>
+    <button id="close" class="close" title="Close" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
   <label class="search">
     <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
     <input id="q" placeholder="Search apps, files and folders" aria-label="Search" autofocus spellcheck="false" autocomplete="off">
     <span id="count"></span>
   </label>
   <div id="results" role="listbox" aria-label="Results"></div>
+  <section id="settings" hidden aria-label="Settings">
+    <h2>Settings</h2>
+    <label class="setting"><span>Transparent windows<small>Frosted glass background, even when Windows transparency effects are off</small></span><input type="checkbox" class="switch" role="switch" data-key="transparent"></label>
+    <label class="setting"><span>Dark theme<small>Light is the default</small></span><input type="checkbox" class="switch" role="switch" data-key="dark"></label>
+    <label class="setting"><span>Keep running in the tray<small>Closing the window keeps Tab+S working</small></span><input type="checkbox" class="switch" role="switch" data-key="keepInTray"></label>
+    <div id="about">Schema · Tab+S searches from anywhere</div>
+  </section>
   <pre id="info" hidden></pre>
   <footer>
     <span id="status">Type to search</span>
     <span><kbd>↵</kbd>Open</span>
     <span><kbd>Ctrl ↵</kbd>Show in folder</span>
     <span><kbd>Esc</kbd><span id="esc-hint">Close</span></span>
+    <button id="gear" title="Settings" aria-label="Settings" aria-expanded="false" aria-controls="settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </footer>
 </main>
 <div id="menu"></div>
@@ -97,9 +143,9 @@ const isOverlay = win.label === 'overlay';
 document.body.classList.toggle('overlay', isOverlay);
 
 const $ = (selector) => document.querySelector(selector);
-const input = $('#q'), list = $('#results'), count = $('#count'), status = $('#status'), menu = $('#menu'), info = $('#info');
+const input = $('#q'), list = $('#results'), count = $('#count'), status = $('#status'), menu = $('#menu'), info = $('#info'), settings = $('#settings'), gear = $('#gear');
 $('#esc-hint').textContent = isOverlay ? 'Close' : 'Clear';
-let items = [], visible = [], rows = [], selected = 0, latest = 0, terms = [], poll = 0;
+let items = [], visible = [], rows = [], selected = 0, latest = 0, terms = [], poll = 0, indexed = 0, appearance = null;
 const PER_GROUP = isOverlay ? 5 : 25;
 const GROUPS = [['app', 'Apps'], ['folder', 'Folders'], ['doc', 'Documents'], ['media', 'Photos, video & music'], ['other', 'Other files']];
 const groupOf = (kind) => ['app', 'folder', 'doc'].includes(kind) ? kind : ['image', 'video', 'audio'].includes(kind) ? 'media' : 'other';
@@ -190,7 +236,7 @@ async function search(keepSelection = false) {
   const query = input.value.trim();
   let result = null;
   try {
-    result = query ? await invoke('search', { query: input.value, limit: 200 }) : null;
+    result = await invoke('search', { query: input.value, limit: 200 });
   } catch (error) {
     if (ticket !== latest) return;
     items = [];
@@ -200,13 +246,14 @@ async function search(keepSelection = false) {
   }
   if (ticket !== latest) return;
   terms = nameTerms(query);
-  items = result?.items ?? [];
+  items = result.items;
+  indexed = result.indexed;
   render(keepSelection);
-  count.textContent = result ? `${result.total.toLocaleString()} found` : '';
-  status.textContent = !result ? 'Type to search'
+  count.textContent = query ? `${result.total.toLocaleString()} found` : '';
+  status.textContent = !query ? `${indexed.toLocaleString()} files indexed${result.indexing ? ' · updating' : ''}`
     : result.indexing ? `${result.indexed.toLocaleString()} files · updating the index, results fill in as it goes`
     : `${result.millis.toFixed(1)} ms · ${result.indexed.toLocaleString()} files indexed`;
-  if (result?.indexing) poll = setTimeout(() => search(true), 1000);
+  if (result.indexing) poll = setTimeout(() => search(true), 1000);
 }
 
 function render(keepSelection) {
@@ -222,7 +269,9 @@ function render(keepSelection) {
     nodes.push(node);
   };
   const head = (label) => nodes.push(h('div', { class: 'head' }, label));
-  if (query && !items.length) {
+  if (!query && !isOverlay) {
+    nodes.push(welcome());
+  } else if (query && !items.length) {
     nodes.push(h('div', { class: 'none' }, h('b', {}, `No results for “${query}”`), 'Try ext:pdf, type:image or in:downloads'));
   } else if (items.length) {
     const [best, ...rest] = items;
@@ -239,6 +288,13 @@ function render(keepSelection) {
   selected = -1;
   select(Math.max(0, visible.findIndex((item) => item.path === keep)));
 }
+
+const EXAMPLES = ['ext:pdf', 'type:image', 'modified:<7d', 'size:>1gb', 'in:downloads', '"exact phrase"'];
+const welcome = () => h('div', { class: 'welcome' },
+  h('b', {}, indexed ? `Search ${indexed.toLocaleString()} files` : 'Search your files'),
+  'Type a name, or start with a filter:',
+  h('div', { class: 'chips' }, EXAMPLES.map((example) => h('button', { onclick: () => { input.value = `${example} `; input.focus(); search(); } }, example))),
+  'Tab+S opens this search from anywhere.');
 
 let fittedHeight = 0;
 function fitWindow() {
@@ -374,16 +430,48 @@ addEventListener('keydown', (event) => {
   else if (event.ctrlKey && event.shiftKey && event.code === 'KeyC' && item) { event.preventDefault(); run(() => invoke('copy_text', { text: item.path })); }
   else if (event.key === 'Escape') {
     if (menu.style.display === 'block') hideMenu();
+    else if (!settings.hidden) toggleSettings(false);
     else if (isOverlay) win.hide();
     else { input.value = ''; show(''); search(); }
   }
 });
 
 function applySettings(values) {
+  appearance = values;
   document.documentElement.classList.toggle('dark', values.dark);
-  document.body.classList.toggle('glass', isOverlay && values.transparent);
+  document.body.classList.toggle('glass', values.transparent);
+  settings.querySelectorAll('.switch').forEach((toggle) => { toggle.checked = values[toggle.dataset.key]; });
   fittedHeight = 0;
   fitWindow();
+}
+
+function toggleSettings(open = settings.hidden) {
+  settings.hidden = !open;
+  gear.setAttribute('aria-expanded', String(open));
+  fitWindow();
+}
+gear.addEventListener('click', () => toggleSettings());
+settings.addEventListener('change', (event) => {
+  const { keepInTray, transparent, dark } = { ...appearance, [event.target.dataset.key]: event.target.checked };
+  run(() => invoke('update_settings', { values: { keepInTray, transparent, dark } }).then(applySettings));
+});
+window.__TAURI__.app.getVersion().then((version) => { $('#about').textContent = `Schema ${version} · Tab+S searches from anywhere`; }, () => {});
+
+const MAXIMIZE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
+const RESTORE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/><rect x="4" y="8" width="12" height="12" rx="2"/></svg>';
+async function syncMaximize() {
+  const maximized = await win.isMaximized();
+  const button = $('#maximize');
+  button.innerHTML = maximized ? RESTORE : MAXIMIZE;
+  button.title = maximized ? 'Restore' : 'Maximize';
+  button.setAttribute('aria-label', button.title);
+}
+if (!isOverlay) {
+  $('#minimize').addEventListener('click', () => win.minimize());
+  $('#maximize').addEventListener('click', () => win.toggleMaximize());
+  $('#close').addEventListener('click', () => win.close());
+  win.onResized(syncMaximize);
+  syncMaximize();
 }
 invoke('settings').then(applySettings);
 window.__TAURI__.event.listen('settings-changed', (event) => applySettings(event.payload));
@@ -397,7 +485,7 @@ window.__TAURI__.event.listen('overlay-shown', () => {
   input.select();
 });
 
-render(false);
+search();
 </script>
 </body>
 </html>
