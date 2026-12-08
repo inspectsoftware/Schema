@@ -1,5 +1,5 @@
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -14,6 +14,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 static ON_CHORD: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 static TAB_HELD: AtomicBool = AtomicBool::new(false);
 static CHORD_USED: AtomicBool = AtomicBool::new(false);
+static LAST_TAB_MS: AtomicU32 = AtomicU32::new(0);
+static S_DOWN: AtomicBool = AtomicBool::new(false);
+static S_SWALLOWED: AtomicBool = AtomicBool::new(false);
+
+const TAB_STALE_AFTER_MS: u32 = 1500;
 
 pub fn install(on_chord: impl Fn() + Send + Sync + 'static) {
     if ON_CHORD.set(Box::new(on_chord)).is_err() {
@@ -44,14 +49,14 @@ fn swallow(key: &KBDLLHOOKSTRUCT, down: bool) -> bool {
     let vk = VIRTUAL_KEY(key.vkCode as u16);
     match (vk, down) {
         (VK_TAB, true) => {
-            if TAB_HELD.load(SeqCst) {
-                return true;
+            if !TAB_HELD.load(SeqCst) {
+                if other_modifier_held() {
+                    return false;
+                }
+                TAB_HELD.store(true, SeqCst);
+                CHORD_USED.store(false, SeqCst);
             }
-            if other_modifier_held() {
-                return false;
-            }
-            TAB_HELD.store(true, SeqCst);
-            CHORD_USED.store(false, SeqCst);
+            LAST_TAB_MS.store(key.time, SeqCst);
             true
         }
         (VK_TAB, false) => {
@@ -63,17 +68,25 @@ fn swallow(key: &KBDLLHOOKSTRUCT, down: bool) -> bool {
             }
             true
         }
-        (VK_S, true) if TAB_HELD.load(SeqCst) => {
-            if CHORD_USED.swap(true, SeqCst) {
-                return true;
+        (VK_S, true) => {
+            if S_DOWN.swap(true, SeqCst) {
+                return S_SWALLOWED.load(SeqCst);
             }
-            if let Some(on_chord) = ON_CHORD.get() {
-                on_chord();
+            let chord = tab_held(key.time);
+            S_SWALLOWED.store(chord, SeqCst);
+            if chord {
+                CHORD_USED.store(true, SeqCst);
+                if let Some(on_chord) = ON_CHORD.get() {
+                    on_chord();
+                }
             }
-            true
+            chord
         }
-        (VK_S, false) => TAB_HELD.load(SeqCst) && CHORD_USED.load(SeqCst),
-        (_, true) if TAB_HELD.load(SeqCst) && !CHORD_USED.load(SeqCst) => {
+        (VK_S, false) => {
+            S_DOWN.store(false, SeqCst);
+            S_SWALLOWED.swap(false, SeqCst)
+        }
+        (_, true) if !CHORD_USED.load(SeqCst) && tab_held(key.time) => {
             TAB_HELD.store(false, SeqCst);
             let flags = if key.flags.0 & LLKHF_EXTENDED.0 != 0 { KEYEVENTF_EXTENDEDKEY } else { KEYBD_EVENT_FLAGS(0) };
             press(&[(VK_TAB, 0, KEYBD_EVENT_FLAGS(0)), (vk, key.scanCode as u16, flags)]);
@@ -81,6 +94,18 @@ fn swallow(key: &KBDLLHOOKSTRUCT, down: bool) -> bool {
         }
         _ => false,
     }
+}
+
+fn tab_held(now_ms: u32) -> bool {
+    let held = TAB_HELD.load(SeqCst) && is_fresh(now_ms, LAST_TAB_MS.load(SeqCst));
+    if !held {
+        TAB_HELD.store(false, SeqCst);
+    }
+    held
+}
+
+fn is_fresh(now_ms: u32, last_tab_ms: u32) -> bool {
+    now_ms.wrapping_sub(last_tab_ms) < TAB_STALE_AFTER_MS
 }
 
 fn other_modifier_held() -> bool {
@@ -104,4 +129,16 @@ fn press(keys: &[(VIRTUAL_KEY, u16, KEYBD_EVENT_FLAGS)]) {
         })
         .collect();
     unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_fresh;
+
+    #[test]
+    fn tab_goes_stale_without_repeats() {
+        assert!(is_fresh(1_200, 1_000));
+        assert!(!is_fresh(3_000, 1_000));
+        assert!(is_fresh(5, u32::MAX - 5));
+    }
 }

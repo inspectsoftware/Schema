@@ -5,7 +5,7 @@
 <title>Schema</title>
 <style>
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --acc: light-dark(#5856d6, #a5a3ff);
     --bg: light-dark(#ffffff, #1c1c1f);
     --page: light-dark(#f3f3f5, #121214);
@@ -14,10 +14,16 @@
     --line: light-dark(#0000000f, #ffffff14);
     --hover: light-dark(#0000000a, #ffffff0d);
   }
+  :root.dark { color-scheme: dark; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body { font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--page); overflow: hidden; }
   body.overlay { background: transparent; padding: 12px 20px 40px; }
+  body.overlay main { height: auto; }
+  body.glass { padding: 0; }
+  body.glass main { gap: 0; background: light-dark(rgb(250 250 250 / .72), rgb(30 30 32 / .72)); border: 1px solid light-dark(#00000024, #ffffff1f); }
+  body.glass :is(.bar, .panel) { background: none; border: 0; border-radius: 0; box-shadow: none; }
+  body.glass .panel { border-top: 1px solid var(--line); }
   button { font: inherit; color: inherit; }
   [hidden] { display: none !important; }
   ::selection { background: var(--acc); color: #fff; }
@@ -72,7 +78,9 @@
   #menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 
   @keyframes enter { from { opacity: 0; transform: translateY(-6px); } }
+  @keyframes fade { from { opacity: 0; } }
   body.overlay main.enter { animation: enter 200ms cubic-bezier(.16, 1, .3, 1); }
+  body.glass main.enter { animation-name: fade; }
   @media (prefers-reduced-motion: reduce) { body.overlay main.enter { animation: none; } }
 </style>
 </head>
@@ -212,6 +220,17 @@ function render() {
   panel.hidden = isOverlay && !hasQuery;
   list.replaceChildren(...(items.length ? items.map(row) : hasQuery ? [h('li', { class: 'none' }, 'No matches')] : []));
   renderDetail();
+  fitWindow();
+}
+
+let fittedHeight = 0;
+function fitWindow() {
+  if (!isOverlay) return;
+  const padding = getComputedStyle(document.body);
+  const height = Math.ceil($('main').getBoundingClientRect().height + parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom));
+  if (height === fittedHeight) return;
+  fittedHeight = height;
+  win.setSize(new window.__TAURI__.dpi.LogicalSize(innerWidth, height));
 }
 
 function row(item, i) {
@@ -255,6 +274,7 @@ function select(i) {
   [...list.children].forEach((li, j) => li.classList.toggle('sel', j === selected));
   list.children[selected]?.scrollIntoView({ block: 'nearest' });
   renderDetail();
+  fitWindow();
 }
 
 function dragOnMove(item, down) {
@@ -276,6 +296,7 @@ function show(text) {
   info.textContent = text;
   info.hidden = !text;
   if (text) panel.hidden = false;
+  fitWindow();
 }
 
 const actions = (item) => [
@@ -347,6 +368,15 @@ addEventListener('keydown', (event) => {
     else { input.value = ''; show(''); search(); }
   }
 });
+
+function applySettings(values) {
+  document.documentElement.classList.toggle('dark', values.dark);
+  document.body.classList.toggle('glass', isOverlay && values.transparent);
+  fittedHeight = 0;
+  fitWindow();
+}
+invoke('settings').then(applySettings);
+window.__TAURI__.event.listen('settings-changed', (event) => applySettings(event.payload));
 
 window.__TAURI__.event.listen('overlay-shown', () => {
   const main = $('main');

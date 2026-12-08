@@ -47,7 +47,9 @@ Right-click a result for everything else.
 
 ## Install
 
-There are no prebuilt releases yet. Build from source:
+Download `Schema-<version>-setup.exe` from the [latest release](https://github.com/inspectsoftware/Schema/releases/latest) and run it. No admin rights needed.
+
+Or build from source:
 
 **Requirements:** Windows 10 or 11, [Rust](https://rustup.rs) 1.85 or newer, and the WebView2 runtime (preinstalled on Windows 11 and current Windows 10).
 
@@ -59,7 +61,19 @@ cargo run --release -p schema
 
 Schema opens its main window and puts an icon in the system tray. The first run indexes all fixed drives in the background; search works while it runs.
 
-Closing the main window keeps Schema running in the tray, so Tab+S keeps working. To quit when the window closes instead, untick **Keep running in tray when closed** in the tray icon's menu. Start it with `--tray` to skip the main window.
+Closing the main window keeps Schema running in the tray, so Tab+S keeps working. Start it with `--tray` to skip the main window.
+
+### Settings
+
+Right-click the tray icon:
+
+| Setting | Default | |
+|---|---|---|
+| Keep running in tray when closed | On | Off: closing the main window quits Schema |
+| Transparent overlay | On | Frosted, see-through overlay (Acrylic on Windows 11 22H2+, blur on older versions) |
+| Dark theme | Off | Light is the default |
+
+Settings are saved in `%LOCALAPPDATA%\Schema\settings.json`.
 
 ### Installer
 

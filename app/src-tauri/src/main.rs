@@ -8,8 +8,9 @@ mod shell;
 
 use settings::Settings;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::window::{Effect, EffectsBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{App, AppHandle, Emitter, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{App, AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 fn main() {
     tauri::Builder::default()
@@ -27,6 +28,7 @@ fn main() {
             }
             if let Some(overlay) = app.get_webview_window("overlay") {
                 set_memory_target(&overlay, true);
+                apply_effect(&overlay, app.state::<Settings>().get().transparent);
             }
             Ok(())
         })
@@ -37,7 +39,7 @@ fn main() {
                     set_memory_target(&overlay, true);
                 }
             }
-            WindowEvent::Destroyed if window.label() == "main" && !window.state::<Settings>().keep_in_tray() => {
+            WindowEvent::Destroyed if window.label() == "main" && !window.state::<Settings>().get().keep_in_tray => {
                 window.app_handle().exit(0);
             }
             _ => {}
@@ -58,6 +60,7 @@ fn main() {
             commands::hash,
             commands::shell_menu,
             commands::drag_out,
+            commands::settings,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Schema");
@@ -71,10 +74,38 @@ fn toggle_overlay(app: &AppHandle) {
         return;
     }
     set_memory_target(&overlay, false);
-    let _ = overlay.center();
+    place_overlay(&overlay);
     let _ = overlay.show();
     let _ = overlay.set_focus();
     let _ = overlay.emit_to("overlay", "overlay-shown", ());
+}
+
+fn place_overlay(overlay: &WebviewWindow) {
+    let (Ok(Some(monitor)), Ok(size)) = (overlay.current_monitor(), overlay.outer_size()) else {
+        let _ = overlay.center();
+        return;
+    };
+    let (origin, area) = (monitor.position(), monitor.size());
+    let x = origin.x + (area.width as i32 - size.width as i32) / 2;
+    let y = origin.y + area.height as i32 / 5;
+    let _ = overlay.set_position(PhysicalPosition::new(x, y));
+}
+
+fn apply_effect(overlay: &WebviewWindow, transparent: bool) {
+    let effect = if windows_version::OsVersion::current().build >= 22621 { Effect::Acrylic } else { Effect::Blur };
+    let _ = overlay.set_effects(transparent.then(|| EffectsBuilder::new().effect(effect).build()));
+}
+
+fn change_setting(app: &AppHandle, id: &str) {
+    let values = app.state::<Settings>().update(|values| match id {
+        "keep" => values.keep_in_tray = !values.keep_in_tray,
+        "transparent" => values.transparent = !values.transparent,
+        _ => values.dark = !values.dark,
+    });
+    if let Some(overlay) = app.get_webview_window("overlay") {
+        apply_effect(&overlay, values.transparent);
+    }
+    let _ = app.emit("settings-changed", values);
 }
 
 fn show_main(app: &AppHandle) {
@@ -105,19 +136,19 @@ fn set_memory_target(window: &WebviewWindow, low: bool) {
 
 fn tray(app: &App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Open Schema", true, None::<&str>)?;
-    let keep_in_tray = app.state::<Settings>().keep_in_tray();
-    let keep = CheckMenuItem::with_id(app, "keep", "Keep running in tray when closed", true, keep_in_tray, None::<&str>)?;
+    let values = app.state::<Settings>().get();
+    let keep = CheckMenuItem::with_id(app, "keep", "Keep running in tray when closed", true, values.keep_in_tray, None::<&str>)?;
+    let transparent = CheckMenuItem::with_id(app, "transparent", "Transparent overlay", true, values.transparent, None::<&str>)?;
+    let dark = CheckMenuItem::with_id(app, "dark", "Dark theme", true, values.dark, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let separator = PredefinedMenuItem::separator(app)?;
+    let (top, bottom) = (PredefinedMenuItem::separator(app)?, PredefinedMenuItem::separator(app)?);
     let mut builder = TrayIconBuilder::new()
         .tooltip("Schema  (Tab+S)")
-        .menu(&Menu::with_items(app, &[&show, &keep, &separator, &quit])?)
+        .menu(&Menu::with_items(app, &[&show, &top, &keep, &transparent, &dark, &bottom, &quit])?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
-            "keep" => {
-                let _ = app.state::<Settings>().toggle_keep_in_tray();
-            }
+            id @ ("keep" | "transparent" | "dark") => change_setting(app, id),
             "quit" => app.exit(0),
             _ => {}
         })

@@ -14,6 +14,7 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR};
 
 use crate::engine::Engine;
+use crate::settings::{Settings, Values};
 
 type Outcome<T = ()> = Result<T, String>;
 
@@ -230,4 +231,9 @@ pub fn shell_menu(window: WebviewWindow, path: String) -> Outcome {
 #[tauri::command]
 pub fn drag_out(window: WebviewWindow, path: String) -> Outcome {
     crate::shell::drag_out(hwnd(&window)?, &path).map_err(text)
+}
+
+#[tauri::command]
+pub fn settings(settings: State<'_, Settings>) -> Values {
+    settings.get()
 }
