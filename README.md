@@ -50,15 +50,13 @@ The first run indexes all fixed drives in the background. Search works while it 
 
 ## Using Schema
 
-<img src="docs/images/home.png" width="520" align="right" alt="The main window before typing: indexed file count and clickable filter examples">
-
 Press <kbd>Tab</kbd>+<kbd>S</kbd>, type, and press <kbd>Enter</kbd>. That's the whole loop.
 
 The main window (from the Start menu, the desktop icon or the tray) is the same search with more room. Before you type, it shows how many files are indexed and filters you can click to get started.
 
-Closing the window keeps Schema in the tray so <kbd>Tab</kbd>+<kbd>S</kbd> keeps working. The tray menu has **Search**, **Open Schema** and **Quit**. Only one copy runs at a time.
+<p align="center"><img src="docs/images/home.png" width="720" alt="The main window before typing: indexed file count and clickable filter examples"></p>
 
-<br clear="right">
+Closing the window keeps Schema in the tray so <kbd>Tab</kbd>+<kbd>S</kbd> keeps working. The tray menu has **Search**, **Open Schema** and **Quit**. Only one copy runs at a time.
 
 ### Query language
 
