@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="340" y2="340">
+      <stop offset="0" stop-color="#2b9af0"/>
+      <stop offset="1" stop-color="#0050a0"/>
+    </linearGradient>
+    <clipPath id="lens"><circle cx="200" cy="200" r="124"/></clipPath>
+  </defs>
+
+  <g transform="translate(200 200) rotate(45)">
+    <rect x="186" y="-50" width="190" height="100" rx="50" fill="#717c8d" stroke="#2a3039" stroke-width="6"/>
+    <rect x="206" y="-36" width="140" height="22" rx="11" fill="#c3ccd8"/>
+    <rect x="150" y="-62" width="60" height="124" rx="14" fill="#0a5fae"/>
+  </g>
+
+  <circle cx="200" cy="200" r="124" fill="#dcefff"/>
+  <g clip-path="url(#lens)">
+    <path d="M166 60 196 130 158 196 200 258 180 340 340 340 340 60Z" fill="#5560ff"/>
+    <path d="M200 60 252 340 340 340 340 60Z" fill="#22c46c"/>
+    <path d="M238 60 290 340 340 340 340 60Z" fill="#ffc81a"/>
+    <path d="M276 60 328 340 340 340 340 60Z" fill="#ff4058"/>
+    <path d="M166 60 196 130 158 196 200 258 180 340" fill="none" stroke="#fff" stroke-width="18" stroke-linejoin="round"/>
+  </g>
+  <path d="M100 186A102 102 0 0 1 140 118" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"/>
+
+  <circle cx="200" cy="200" r="146" fill="none" stroke="url(#rim)" stroke-width="44"/>
+</svg>
