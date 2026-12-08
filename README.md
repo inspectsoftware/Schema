@@ -12,7 +12,7 @@ Press <kbd>Tab</kbd>+<kbd>S</kbd> anywhere, type a few letters, hit <kbd>Enter</
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
 
-<img src="docs/images/overlay.png" width="820" alt="The Schema overlay searching for “report”: a best match, then apps, folders and documents, with quick actions on the selected row">
+<img src="docs/images/demo.gif" width="860" alt="Schema in use, in light and dark theme split along a diagonal: typing “invoice” fills in grouped results live, the arrow keys move the selection, the settings panel opens, then a search for “photo”">
 
 </div>
 
@@ -52,9 +52,11 @@ The first run indexes all fixed drives in the background. Search works while it 
 
 Press <kbd>Tab</kbd>+<kbd>S</kbd>, type, and press <kbd>Enter</kbd>. That's the whole loop.
 
+<p align="center"><img src="docs/images/overlay.png" width="720" alt="The Tab+S overlay searching for “report”: a best match, then apps, folders and documents, with quick actions on the selected row"></p>
+
 The main window (from the Start menu, the desktop icon or the tray) is the same search with more room. Before you type, it shows how many files are indexed and filters you can click to get started.
 
-<p align="center"><img src="docs/images/home.png" width="720" alt="The main window before typing: indexed file count and clickable filter examples"></p>
+<p align="center"><img src="docs/images/overlay.png" width="720" alt="The Tab+S overlay searching for “report”: a best match, then apps, folders and documents, with quick actions on the selected row"></p>
 
 Closing the window keeps Schema in the tray so <kbd>Tab</kbd>+<kbd>S</kbd> keeps working. The tray menu has **Search**, **Open Schema** and **Quit**. Only one copy runs at a time.
 
