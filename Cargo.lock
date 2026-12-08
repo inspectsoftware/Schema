@@ -2939,7 +2939,7 @@ dependencies = [
 
 [[package]]
 name = "schema"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "clipboard-win",
  "schema-core",
@@ -2958,7 +2958,7 @@ dependencies = [
 
 [[package]]
 name = "schema-core"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "memchr",
  "notify",

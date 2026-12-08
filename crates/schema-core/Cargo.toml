@@ -1,6 +1,6 @@
 [package]
 name = "schema-core"
-version = "0.0.3"
+version = "0.0.4"
 edition = "2024"
 license = "MIT"
 description = "Instant file and program search engine for Windows: in-memory index, query language, live updates."
