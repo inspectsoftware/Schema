@@ -9,11 +9,13 @@ pub struct Values {
     pub keep_in_tray: bool,
     pub transparent: bool,
     pub dark: bool,
+    pub hover_preview: bool,
+    pub animations: bool,
 }
 
 impl Default for Values {
     fn default() -> Self {
-        Self { keep_in_tray: true, transparent: true, dark: false }
+        Self { keep_in_tray: true, transparent: true, dark: false, hover_preview: true, animations: true }
     }
 }
 
@@ -65,4 +67,16 @@ fn save(values: &Values) -> std::io::Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     std::fs::write(file, serde_json::to_vec_pretty(values)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Values;
+
+    #[test]
+    fn settings_saved_before_a_field_existed_take_its_default() {
+        let values: Values = serde_json::from_str(r#"{"dark":true}"#).unwrap();
+        assert!(values.dark && values.animations && values.hover_preview);
+        assert!(serde_json::from_str::<Values>("{}").unwrap().animations);
+    }
 }

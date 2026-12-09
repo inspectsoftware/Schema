@@ -10,11 +10,12 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, State, WebviewWindow};
 use windows::Win32::UI::Shell::{SEE_MASK_INVOKEIDLIST, SHELLEXECUTEINFOW, ShellExecuteExW};
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
 use windows::core::{HSTRING, PCWSTR};
 
 use crate::engine::Engine;
 use crate::settings::{Settings, Values};
+use crate::startup::Startup;
 
 type Outcome<T = ()> = Result<T, String>;
 
@@ -239,6 +240,161 @@ pub fn settings(settings: State<'_, Settings>) -> Values {
 }
 
 #[tauri::command]
+pub fn hide_overlay(app: AppHandle) {
+    crate::hide_overlay(&app);
+}
+
+#[tauri::command]
 pub fn update_settings(app: AppHandle, values: Values) -> Values {
     crate::update_settings(&app, values)
+}
+
+const MAX_ENTRIES: usize = 2000;
+const HIDDEN_OR_SYSTEM: u32 = 0x2 | 0x4;
+const DIRECTORY: u32 = 0x10;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Entry {
+    path: String,
+    name: String,
+    is_dir: bool,
+    size: u64,
+    modified: i64,
+    hidden: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Folder {
+    path: String,
+    name: String,
+    parent: Option<String>,
+    entries: Vec<Entry>,
+    total: usize,
+}
+
+#[tauri::command(async)]
+pub fn list_folder(path: String) -> Outcome<Folder> {
+    read_folder(&path, MAX_ENTRIES)
+}
+
+fn read_folder(path: &str, max: usize) -> Outcome<Folder> {
+    let dir = Path::new(path);
+    let mut entries: Vec<Entry> = fs::read_dir(dir)
+        .map_err(text)?
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let md = entry.metadata().ok()?;
+            let attributes = md.file_attributes();
+            let is_dir = attributes & DIRECTORY != 0;
+            Some(Entry {
+                path: entry.path().to_string_lossy().into_owned(),
+                name: entry.file_name().to_string_lossy().into_owned(),
+                is_dir,
+                size: if is_dir { 0 } else { md.len() },
+                modified: unix(md.modified()),
+                hidden: attributes & HIDDEN_OR_SYSTEM != 0,
+            })
+        })
+        .collect();
+    sort_entries(&mut entries);
+    let total = entries.len();
+    entries.truncate(max);
+    Ok(Folder {
+        name: dir.file_name().map_or_else(|| path.to_string(), |name| name.to_string_lossy().into_owned()),
+        parent: parent_of(path),
+        path: path.to_string(),
+        entries,
+        total,
+    })
+}
+
+fn sort_entries(entries: &mut [Entry]) {
+    entries.sort_by_cached_key(|entry| (!entry.is_dir, entry.name.to_lowercase()));
+}
+
+fn parent_of(path: &str) -> Option<String> {
+    Path::new(path).parent().map(|parent| parent.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn set_bounds(window: WebviewWindow, x: i32, y: i32, width: i32, height: i32) -> Outcome {
+    unsafe { SetWindowPos(hwnd(&window)?, None, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE) }.map_err(text)
+}
+
+#[tauri::command]
+pub fn startup() -> Startup {
+    crate::startup::state()
+}
+
+#[tauri::command]
+pub fn set_startup(enabled: bool) -> Outcome<Startup> {
+    crate::startup::set(enabled)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("schema-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn names(folder: &Folder) -> Vec<&str> {
+        folder.entries.iter().map(|entry| entry.name.as_str()).collect()
+    }
+
+    #[test]
+    fn lists_folders_first_then_names_ignoring_case() {
+        let dir = temp_folder("sort");
+        fs::create_dir(dir.join("zeta")).unwrap();
+        fs::create_dir(dir.join("Alpha")).unwrap();
+        for file in ["b.txt", "A.txt", "c.txt"] {
+            fs::write(dir.join(file), "x").unwrap();
+        }
+        let folder = read_folder(&dir.to_string_lossy(), MAX_ENTRIES).unwrap();
+        assert_eq!(names(&folder), ["Alpha", "zeta", "A.txt", "b.txt", "c.txt"]);
+        assert!(folder.entries[0].is_dir && !folder.entries[2].is_dir);
+        assert_eq!(folder.entries[2].size, 1);
+        assert_eq!(folder.parent, parent_of(&dir.to_string_lossy()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn caps_entries_but_keeps_the_total() {
+        let dir = temp_folder("cap");
+        for i in 0..5 {
+            fs::write(dir.join(format!("{i}.txt")), "").unwrap();
+        }
+        let folder = read_folder(&dir.to_string_lossy(), 3).unwrap();
+        assert_eq!((folder.entries.len(), folder.total), (3, 5));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn flags_hidden_files() {
+        let dir = temp_folder("hidden");
+        let file = dir.join("secret.txt");
+        fs::write(&file, "").unwrap();
+        Command::new("attrib").arg("+h").arg(&file).status().unwrap();
+        let folder = read_folder(&dir.to_string_lossy(), MAX_ENTRIES).unwrap();
+        assert!(folder.entries[0].hidden);
+        Command::new("attrib").arg("-h").arg(&file).status().unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_folder_is_an_error() {
+        assert!(read_folder(r"C:\definitely\not\here", MAX_ENTRIES).is_err());
+    }
+
+    #[test]
+    fn drive_root_has_no_parent() {
+        assert_eq!(parent_of(r"C:\"), None);
+        assert_eq!(parent_of(r"C:\Users"), Some(r"C:\".to_string()));
+    }
 }

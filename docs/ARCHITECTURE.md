@@ -16,6 +16,8 @@ app/src-tauri          desktop app
   commands.rs          every action the UI can call
   hotkey.rs            Tab+S low-level keyboard hook
   settings.rs          settings.json next to the index
+  startup.rs           Start with Windows: HKCU Run value + Task Manager's StartupApproved state
+  icons.rs             icon:// protocol: shell icons rendered on background threads, cached as PNG
   shell.rs             native Explorer context menu + drag out
 app/ui                 the interface: one HTML file, no build step
 ```
@@ -34,6 +36,10 @@ app/ui                 the interface: one HTML file, no build step
 | Desktop shell | Tauri 2 | Rust backend plus a web UI in WebView2: about a 10 MB binary instead of Electron's 150 MB. Tray, transparent frameless windows and an installer built in. |
 | Global hotkey | Raw Win32 low-level keyboard hook (`windows` crate) | Tab is not a modifier, so `RegisterHotKey` cannot do Tab+S. The hook swallows Tab, fires on S, and replays Tab when S is not pressed. |
 | OS actions | `windows` (ShellExecuteEx, IContextMenu, SHDoDragDrop), `trash`, `clipboard-win`, `sha2` | Native Explorer behavior: Recycle Bin, real file copy and paste, drag out to any app, the full Explorer right-click menu. |
+| File icons | `IShellItemImageFactory` on 3 COM worker threads, encoded with `png`, served over a Tauri async `icon` protocol | Crisp icons at any DPI. One icon per extension is cached; exe, lnk, ico, url and folders get their own. Search never waits for an icon. |
+| Motion | CSS transitions with `@starting-style` and `allow-discrete`, the Web Animations API, and a view transition for theme changes, all gated by one `motion` class | Windows' own durations (83/167/250 ms) and easing. No animation library. The overlay window snaps to size and only its content animates, because the glass covers the whole window. It stays smooth with WebView2's GPU off. |
+| Folder preview | A pane in the same webview, filled by the `list_folder` command (`std::fs::read_dir`) | Keeps Schema's theme and glass, and reuses the result rows' icons, drag-out and right-click menu. The overlay widens toward the side with room in one `SetWindowPos` call, so the results never move. |
+| Start with Windows | `HKCU\...\Run` plus `Explorer\StartupApproved\Run` | Turning it on also clears a Task Manager "disabled" mark, so the switch always matches what Windows does. |
 
 ## Windows and appearance
 

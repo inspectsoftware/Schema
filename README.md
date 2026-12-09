@@ -26,6 +26,9 @@ Schema keeps every file name on your drives in a compact in-memory index and ans
 - **Live.** New, renamed and deleted files show up without a rescan. The index is saved to disk, so search works instantly after a restart.
 - **A small query language.** Filter by extension, type, folder, size and age.
 - **Explorer actions.** Open, run as administrator, show in folder, copy path or file, rename, Recycle Bin, SHA-256, Windows Properties, the full Explorer context menu, and drag results into any app.
+- **Real file icons.** Every result shows its Windows icon, including app and shortcut icons and custom folder icons.
+- **Folder preview on hover.** Rest the pointer on a result for 2 seconds and its folder opens in a pane beside the results, with the file highlighted. Open files, step into subfolders, drag out, rename or right-click anything in it. It closes by itself when you move the pointer away.
+- **Smooth animations.** Windows-style motion when the overlay opens and closes, results appear, the selection moves, menus and panels open, and the theme changes. Copy actions confirm with a checkmark. One switch turns it all off.
 - **Looks like it belongs.** Fluent design, frosted glass even when Windows transparency effects are off, light and dark themes.
 - **Light on resources.** Rust and Tauri instead of Electron; near-zero CPU when idle.
 
@@ -97,6 +100,9 @@ Click the gear in the bottom bar:
 |---|---|---|
 | Transparent windows | On | Frosted glass background, even when Windows transparency effects are off (Acrylic on Windows 11 22H2+ when they are on) |
 | Dark theme | Off | Light is the default, whatever the Windows theme |
+| Start with Windows | Set by the installer | Opens Schema in the tray when you sign in. Matches the Startup apps page in Task Manager and Windows Settings |
+| Animations | On | Smooth motion for opening, closing and moving things. Off: everything changes instantly |
+| Preview on hover | On | Rest the pointer on a result for 2 seconds to see its folder. Closes when you move the pointer away, or with Esc |
 | Keep running in the tray | On | Off: closing the main window quits Schema |
 
 Settings are saved in `%LOCALAPPDATA%\Schema\settings.json`, next to the index.
@@ -160,7 +166,8 @@ cargo clippy --workspace --all-targets
 ## Roadmap
 
 - Smarter ranking: prefer shallow paths, recently used files and installed apps.
-- File icons and previews in the results; a configurable hotkey and excluded folders.
+- A keyboard shortcut to open the folder preview for the selected result.
+- File content previews; a configurable hotkey and excluded folders.
 - NTFS MFT and USN journal reader when running elevated: index a million files in about a second and catch changes made while Schema was closed.
 - Wildcard and regex queries, `-exclude` terms, content search for text files.
 - Duplicate finder and big-file view.

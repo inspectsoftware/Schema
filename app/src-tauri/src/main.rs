@@ -3,8 +3,13 @@
 mod commands;
 mod engine;
 mod hotkey;
+mod icons;
 mod settings;
 mod shell;
+mod startup;
+
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 
 use settings::{Settings, Values};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -13,7 +18,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{App, AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 fn main() {
-    tauri::Builder::default()
+    icons::register(tauri::Builder::default())
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if args.iter().any(|arg| arg == "--search") {
                 toggle_overlay(app);
@@ -44,12 +49,7 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
-            WindowEvent::Focused(false) if window.label() == "overlay" => {
-                let _ = window.hide();
-                if let Some(overlay) = window.app_handle().get_webview_window("overlay") {
-                    set_memory_target(&overlay, true);
-                }
-            }
+            WindowEvent::Focused(false) if window.label() == "overlay" => hide_overlay(window.app_handle()),
             WindowEvent::Resized(_) if window.label() == "overlay" => {
                 if let Some(overlay) = window.app_handle().get_webview_window("overlay") {
                     round_corners(&overlay);
@@ -78,23 +78,65 @@ fn main() {
             commands::drag_out,
             commands::settings,
             commands::update_settings,
+            commands::list_folder,
+            commands::set_bounds,
+            commands::startup,
+            commands::hide_overlay,
+            commands::set_startup,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Schema");
 }
 
+static HIDE_GENERATION: AtomicU64 = AtomicU64::new(0);
+static HIDING: AtomicBool = AtomicBool::new(false);
+const FADE_OUT: Duration = Duration::from_millis(100);
+
 fn toggle_overlay(app: &AppHandle) {
     let Some(overlay) = app.get_webview_window("overlay") else { return };
-    if overlay.is_visible().unwrap_or(false) {
-        let _ = overlay.hide();
-        set_memory_target(&overlay, true);
+    if overlay.is_visible().unwrap_or(false) && !HIDING.load(Ordering::SeqCst) {
+        hide_overlay(app);
         return;
     }
+    HIDE_GENERATION.fetch_add(1, Ordering::SeqCst);
+    HIDING.store(false, Ordering::SeqCst);
     set_memory_target(&overlay, false);
     place_overlay(&overlay);
     let _ = overlay.show();
     let _ = overlay.set_focus();
     let _ = overlay.emit_to("overlay", "overlay-shown", ());
+}
+
+fn hide_overlay(app: &AppHandle) {
+    let Some(overlay) = app.get_webview_window("overlay") else { return };
+    if !overlay.is_visible().unwrap_or(false) || HIDING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if !app.state::<Settings>().get().animations {
+        finish_hide(&overlay);
+        return;
+    }
+    let generation = HIDE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = overlay.emit_to("overlay", "overlay-hiding", ());
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(FADE_OUT);
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if HIDE_GENERATION.load(Ordering::SeqCst) == generation
+                && let Some(overlay) = handle.get_webview_window("overlay")
+            {
+                finish_hide(&overlay);
+            }
+        });
+    });
+}
+
+fn finish_hide(overlay: &WebviewWindow) {
+    HIDING.store(false, Ordering::SeqCst);
+    let _ = overlay.hide();
+    set_memory_target(overlay, true);
+    let _ = overlay.emit_to("overlay", "overlay-hidden", ());
 }
 
 fn place_overlay(overlay: &WebviewWindow) {
