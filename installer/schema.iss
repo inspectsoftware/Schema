@@ -31,7 +31,7 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Tasks]
-Name: "startup"; Description: "Start {#AppName} when I sign in (runs in the tray, Tab+S to search)"
+Name: "startup"; Description: "Start {#AppName} when I sign in (runs in the tray, Alt+S to search)"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]

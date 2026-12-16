@@ -13,7 +13,9 @@ use windows::Win32::UI::Shell::{SEE_MASK_INVOKEIDLIST, SHELLEXECUTEINFOW, ShellE
 use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
 use windows::core::{HSTRING, PCWSTR};
 
+use crate::HotkeyState;
 use crate::engine::Engine;
+use crate::hotkey::Hotkey;
 use crate::settings::{Settings, Values};
 use crate::startup::Startup;
 
@@ -247,6 +249,26 @@ pub fn hide_overlay(app: AppHandle) {
 #[tauri::command]
 pub fn update_settings(app: AppHandle, values: Values) -> Values {
     crate::update_settings(&app, values)
+}
+
+#[tauri::command]
+pub fn hotkey(app: AppHandle) -> HotkeyState {
+    crate::hotkey_state(&app)
+}
+
+#[tauri::command]
+pub fn record_hotkey(app: AppHandle, window: WebviewWindow) -> Outcome {
+    crate::record_hotkey(&app, window.label())
+}
+
+#[tauri::command]
+pub fn cancel_hotkey_recording(app: AppHandle) {
+    crate::stop_recording(&app);
+}
+
+#[tauri::command]
+pub fn reset_hotkey(app: AppHandle) {
+    crate::change_hotkey(&app, Hotkey::default());
 }
 
 const MAX_ENTRIES: usize = 2000;

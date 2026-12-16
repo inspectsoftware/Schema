@@ -42,6 +42,7 @@
   main { position: relative; display: flex; height: 100%; background: var(--surface); }
   .column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   body.overlay main { height: auto; border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; }
+  body.frameless main { border: 1px solid var(--stroke); }
   body.glass main { background: light-dark(rgb(243 243 243 / .84), rgb(32 32 32 / .76)); }
 
   .titlebar { flex: none; height: 32px; display: flex; align-items: center; gap: 8px; padding-left: 12px; font-size: 12px; color: var(--muted); user-select: none; }
@@ -108,6 +109,12 @@
   .switch:checked::before { transform: translateX(20px); background: light-dark(#fff, #000); }
   .switch:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   .switch:disabled { opacity: .5; }
+  .keys { flex: none; padding: 4px 12px; border-radius: 4px; border: 1px solid var(--stroke); background: var(--field); white-space: nowrap; cursor: default; }
+  .keys:hover { background: var(--pick); }
+  .keys:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .keys.recording { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
+  .keys.reset { border-color: transparent; background: transparent; color: var(--muted); }
+  .keys.reset:hover { background: var(--pick); color: var(--fg); }
   #about { padding: 6px 12px 0; font-size: 12px; color: var(--muted); }
   #gear { width: 28px; height: 24px; margin-right: -8px; display: grid; place-items: center; border: 0; border-radius: 4px; background: transparent; color: var(--muted); }
   #gear:hover, #gear[aria-expanded="true"] { background: var(--pick); color: var(--fg); }
@@ -179,13 +186,14 @@
   <div id="results" role="listbox" aria-label="Results"></div>
   <section id="settings" hidden aria-label="Settings">
     <h2>Settings</h2>
+    <div class="setting"><span><span id="hotkey-title">Search shortcut</span><small id="hotkey-note" role="status"></small></span><button id="hotkey-reset" class="keys reset" aria-label="Reset search shortcut" hidden>Reset</button><button id="hotkey" class="keys" aria-labelledby="hotkey-title hotkey" aria-describedby="hotkey-note">Alt+S</button></div>
     <label class="setting"><span>Transparent windows<small>Frosted glass background, even when Windows transparency effects are off</small></span><input type="checkbox" class="switch" role="switch" data-key="transparent"></label>
     <label class="setting"><span>Dark theme<small>Light is the default</small></span><input type="checkbox" class="switch" role="switch" data-key="dark"></label>
     <label class="setting"><span>Animations<small>Smooth motion for opening, closing and moving things</small></span><input type="checkbox" class="switch" role="switch" data-key="animations"></label>
     <label class="setting"><span>Start with Windows<small id="startup-note">Opens in the tray when you sign in</small></span><input type="checkbox" class="switch" role="switch" id="startup"></label>
     <label class="setting"><span>Preview on hover<small>Rest the pointer on a result for 2 seconds to see its folder</small></span><input type="checkbox" class="switch" role="switch" data-key="hoverPreview"></label>
-    <label class="setting"><span>Keep running in the tray<small>Closing the window keeps Tab+S working</small></span><input type="checkbox" class="switch" role="switch" data-key="keepInTray"></label>
-    <div id="about">Schema · Tab+S searches from anywhere</div>
+    <label class="setting"><span>Keep running in the tray<small>Closing the window keeps <span data-hotkey>Alt+S</span> working</small></span><input type="checkbox" class="switch" role="switch" data-key="keepInTray"></label>
+    <div id="about"><span id="version">Schema</span> · <span data-hotkey>Alt+S</span> searches from anywhere</div>
   </section>
   <pre id="info" hidden></pre>
   <footer>
@@ -220,6 +228,7 @@ $('#esc-hint').textContent = isOverlay ? 'Close' : 'Clear';
 let items = [], visible = [], rows = [], selected = 0, latest = 0, terms = [], poll = 0, indexed = 0, appearance = null;
 let cascadeNext = isOverlay, closingPane = null;
 let hoverTimer = 0, hoverPath = null, paneState = null, paneTicket = 0, closeTimer = 0, pins = 0, menuPinned = false;
+let hotkey = { label: 'Alt+S', custom: false, active: true, error: null }, recording = null, hotkeyHeld = false;
 const HOVER_MS = 2000, CLOSE_MS = 400, OVERLAY_WIDTH = 880, PANE_WIDTH = isOverlay ? 420 : 380;
 const PER_GROUP = isOverlay ? 5 : 25;
 const GROUPS = [['app', 'Apps'], ['folder', 'Folders'], ['doc', 'Documents'], ['media', 'Photos, video & music'], ['other', 'Other files']];
@@ -412,7 +421,7 @@ const welcome = (fade) => h('div', { class: fade ? 'welcome fade' : 'welcome' },
   h('b', {}, indexed ? `Search ${indexed.toLocaleString()} files` : 'Search your files'),
   'Type a name, or start with a filter:',
   h('div', { class: 'chips' }, EXAMPLES.map((example) => h('button', { onclick: () => { input.value = `${example} `; input.focus(); search(); } }, example))),
-  'Tab+S opens this search from anywhere.');
+  h('span', {}, h('span', { 'data-hotkey': '' }, hotkey.label), ' opens this search from anywhere.'));
 
 let fitted = '';
 const mainHeight = () => Math.ceil($('main').getBoundingClientRect().height);
@@ -826,10 +835,12 @@ addEventListener('click', (event) => { if (!menu.contains(event.target)) hideMen
 
 input.addEventListener('input', () => { show(''); cancelPreview(); closePane(); search(); });
 addEventListener('keydown', (event) => {
+  if (!event.repeat) hotkeyHeld = false;
+  else if (hotkeyHeld) { event.preventDefault(); return; }
   const item = visible[selected];
   if (event.key === 'ArrowDown') { select(selected + 1); event.preventDefault(); }
   else if (event.key === 'ArrowUp') { select(selected - 1); event.preventDefault(); }
-  else if (event.key === 'Enter' && item) run(() => invoke(event.ctrlKey && event.shiftKey ? 'run_as_admin' : event.ctrlKey ? 'reveal' : 'open', { path: item.path }));
+  else if (event.key === 'Enter' && item && !event.target.closest('button')) run(() => invoke(event.ctrlKey && event.shiftKey ? 'run_as_admin' : event.ctrlKey ? 'reveal' : 'open', { path: item.path }));
   else if (event.ctrlKey && event.shiftKey && event.code === 'KeyC' && item) { event.preventDefault(); run(() => copy(item.path, rows[selected]?.querySelector('[data-icon="copy"]'))); }
   else if (event.key === 'Escape') {
     if (menuOpen()) hideMenu();
@@ -839,6 +850,9 @@ addEventListener('keydown', (event) => {
     else { input.value = ''; show(''); search(); }
   }
 });
+
+const keepAltFromOpeningSystemMenu = (event) => { if (event.key === 'Alt') event.preventDefault(); };
+addEventListener('keyup', keepAltFromOpeningSystemMenu);
 
 function applySettings(values) {
   const previous = appearance;
@@ -866,9 +880,36 @@ function applyStartup({ enabled, locked }) {
 startupSwitch.addEventListener('change', () => run(() => invoke('set_startup', { enabled: startupSwitch.checked })
   .then(applyStartup, (error) => { invoke('startup').then(applyStartup); throw error; })));
 
+const hotkeyButton = $('#hotkey'), hotkeyReset = $('#hotkey-reset'), hotkeyNote = $('#hotkey-note');
+function hotkeyStatus() {
+  if (recording) return recording.refused ? 'Add Ctrl, Alt, Win or Tab' : 'Esc cancels';
+  if (hotkey.error) return hotkey.error;
+  return hotkey.active ? `${hotkey.label} opens the search from anywhere` : `${hotkey.label} is used by another program`;
+}
+
+function renderHotkey() {
+  hotkeyNote.textContent = hotkeyStatus();
+  hotkeyButton.textContent = recording ? recording.held || 'Press a shortcut…' : hotkey.label;
+  hotkeyButton.classList.toggle('recording', Boolean(recording));
+  hotkeyReset.hidden = Boolean(recording) || !hotkey.custom;
+  document.querySelectorAll('[data-hotkey]').forEach((node) => { node.textContent = hotkey.label; });
+  fitWindow();
+}
+const applyHotkey = (state) => { hotkey = state; renderHotkey(); };
+const applyRecording = (state) => { recording = state; renderHotkey(); };
+hotkeyButton.addEventListener('click', () => run(async () => {
+  if (recording) return invoke('cancel_hotkey_recording');
+  await invoke('record_hotkey');
+  applyRecording({ held: '', refused: false });
+}));
+hotkeyReset.addEventListener('click', () => { hotkeyButton.focus(); run(() => invoke('reset_hotkey')); });
+
 function toggleSettings(open = settings.hidden) {
   settings.hidden = !open;
-  if (open) invoke('startup').then(applyStartup);
+  if (open) {
+    invoke('startup').then(applyStartup);
+    invoke('hotkey').then(applyHotkey);
+  } else if (recording) invoke('cancel_hotkey_recording');
   gear.setAttribute('aria-expanded', String(open));
   fitWindow();
   if (!open) settle(settings).then(fitWindow);
@@ -878,12 +919,13 @@ settings.addEventListener('change', (event) => {
   const { key } = event.target.dataset;
   if (key) run(() => invoke('update_settings', { values: { ...appearance, [key]: event.target.checked } }).then(applySettings));
 });
-window.__TAURI__.app.getVersion().then((version) => { $('#about').textContent = `Schema ${version} · Tab+S searches from anywhere`; }, () => {});
+window.__TAURI__.app.getVersion().then((version) => { $('#version').textContent = `Schema ${version}`; }, () => {});
 
 const MAXIMIZE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
 const RESTORE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/><rect x="4" y="8" width="12" height="12" rx="2"/></svg>';
-async function syncMaximize() {
-  const maximized = await win.isMaximized();
+async function syncFrame() {
+  const [maximized, inner, outer] = await Promise.all([win.isMaximized(), win.innerSize(), win.outerSize()]);
+  document.body.classList.toggle('frameless', !maximized && inner.width === outer.width);
   const button = $('#maximize');
   button.innerHTML = maximized ? RESTORE : MAXIMIZE;
   button.title = maximized ? 'Restore' : 'Maximize';
@@ -893,10 +935,13 @@ if (!isOverlay) {
   $('#minimize').addEventListener('click', () => win.minimize());
   $('#maximize').addEventListener('click', () => win.toggleMaximize());
   $('#close').addEventListener('click', () => win.close());
-  win.onResized(syncMaximize);
-  syncMaximize();
+  win.onResized(syncFrame);
+  syncFrame();
 }
 invoke('settings').then(applySettings);
+invoke('hotkey').then(applyHotkey);
+window.__TAURI__.event.listen('hotkey-changed', (event) => applyHotkey(event.payload));
+win.listen('hotkey-recording', (event) => applyRecording(event.payload));
 window.__TAURI__.event.listen('settings-changed', (event) => applySettings(event.payload));
 
 window.__TAURI__.event.listen('overlay-hidden', () => { cancelPreview(); hideMenu(); closePane(true); $('main').classList.remove('leaving'); });
@@ -911,6 +956,7 @@ window.__TAURI__.event.listen('overlay-shown', () => {
   else cascadeNext = true;
   input.focus();
   input.select();
+  hotkeyHeld = true;
 });
 
 function watchPixelRatio() {

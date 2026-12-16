@@ -1,144 +1,207 @@
-use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
+use serde::{Deserialize, Deserializer, Serialize};
+use windows::Win32::Foundation::ERROR_HOTKEY_ALREADY_REGISTERED;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
-use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_S, VK_TAB,
-};
-use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, SetWindowsHookExW,
-    UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN,
-};
+use crate::input_thread::InputThread;
+use crate::tab_hook;
 
-static ON_CHORD: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
-static TAB_HELD: AtomicBool = AtomicBool::new(false);
-static CHORD_USED: AtomicBool = AtomicBool::new(false);
-static LAST_TAB_MS: AtomicU32 = AtomicU32::new(0);
-static S_DOWN: AtomicBool = AtomicBool::new(false);
-static S_SWALLOWED: AtomicBool = AtomicBool::new(false);
-
-const TAB_STALE_AFTER_MS: u32 = 1500;
-
-pub fn install(on_chord: impl Fn() + Send + Sync + 'static) {
-    if ON_CHORD.set(Box::new(on_chord)).is_err() {
-        return;
-    }
-    std::thread::spawn(|| unsafe {
-        let Ok(hook) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), None, 0) else { return };
-        let mut msg = MSG::default();
-        while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
-        let _ = UnhookWindowsHookEx(hook);
-    });
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Hotkey {
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub win: bool,
+    pub tab: bool,
+    pub key: u16,
 }
 
-unsafe extern "system" fn on_key(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    unsafe {
-        if code == HC_ACTION as i32 {
-            let key = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
-            let down = matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-            if key.flags.0 & LLKHF_INJECTED.0 == 0 && swallow(key, down) {
-                return LRESULT(1);
-            }
-        }
-        CallNextHookEx(None, code, wparam, lparam)
+impl Default for Hotkey {
+    fn default() -> Self {
+        Self { ctrl: false, alt: true, shift: false, win: false, tab: false, key: VK_S.0 }
     }
 }
 
-fn swallow(key: &KBDLLHOOKSTRUCT, down: bool) -> bool {
-    let vk = VIRTUAL_KEY(key.vkCode as u16);
-    match (vk, down) {
-        (VK_TAB, true) => {
-            if !TAB_HELD.load(SeqCst) {
-                if other_modifier_held() {
-                    return false;
-                }
-                TAB_HELD.store(true, SeqCst);
-                CHORD_USED.store(false, SeqCst);
-            }
-            LAST_TAB_MS.store(key.time, SeqCst);
-            true
+impl Hotkey {
+    pub fn is_allowed(self) -> bool {
+        if !(1..=254).contains(&self.key) || is_modifier(self.key) {
+            return false;
         }
-        (VK_TAB, false) => {
-            if !TAB_HELD.swap(false, SeqCst) {
-                return false;
-            }
-            if !CHORD_USED.load(SeqCst) {
-                press(&[(VK_TAB, 0, KEYBD_EVENT_FLAGS(0)), (VK_TAB, 0, KEYEVENTF_KEYUP)]);
-            }
-            true
+        let modified = self.ctrl || self.alt || self.win;
+        if self.tab {
+            return !modified && !self.shift && self.key != VK_TAB.0;
         }
-        (VK_S, true) => {
-            if S_DOWN.swap(true, SeqCst) {
-                return S_SWALLOWED.load(SeqCst);
-            }
-            let chord = tab_held(key.time);
-            S_SWALLOWED.store(chord, SeqCst);
-            if chord {
-                CHORD_USED.store(true, SeqCst);
-                if let Some(on_chord) = ON_CHORD.get() {
-                    on_chord();
-                }
-            }
-            chord
+        modified || (VK_F1.0..=VK_F24.0).contains(&self.key)
+    }
+
+    pub fn label(self) -> String {
+        let mut parts: Vec<String> =
+            [(self.ctrl, "Ctrl"), (self.alt, "Alt"), (self.shift, "Shift"), (self.win, "Win"), (self.tab, "Tab")]
+                .into_iter()
+                .filter(|(held, _)| *held)
+                .map(|(_, name)| name.to_string())
+                .collect();
+        if self.key != 0 {
+            parts.push(key_name(self.key));
         }
-        (VK_S, false) => {
-            S_DOWN.store(false, SeqCst);
-            S_SWALLOWED.swap(false, SeqCst)
-        }
-        (_, true) if !CHORD_USED.load(SeqCst) && tab_held(key.time) => {
-            TAB_HELD.store(false, SeqCst);
-            let flags = if key.flags.0 & LLKHF_EXTENDED.0 != 0 { KEYEVENTF_EXTENDEDKEY } else { KEYBD_EVENT_FLAGS(0) };
-            press(&[(VK_TAB, 0, KEYBD_EVENT_FLAGS(0)), (vk, key.scanCode as u16, flags)]);
-            true
-        }
-        _ => false,
+        parts.join("+")
+    }
+
+    fn modifiers(self) -> HOT_KEY_MODIFIERS {
+        [(self.ctrl, MOD_CONTROL), (self.alt, MOD_ALT), (self.shift, MOD_SHIFT), (self.win, MOD_WIN)]
+            .into_iter()
+            .filter(|(held, _)| *held)
+            .fold(MOD_NOREPEAT, |all, (_, modifier)| all | modifier)
     }
 }
 
-fn tab_held(now_ms: u32) -> bool {
-    let held = TAB_HELD.load(SeqCst) && is_fresh(now_ms, LAST_TAB_MS.load(SeqCst));
-    if !held {
-        TAB_HELD.store(false, SeqCst);
+pub fn lenient<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Hotkey, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok().filter(|hotkey: &Hotkey| hotkey.is_allowed()).unwrap_or_default())
+}
+
+pub fn is_modifier(key: u16) -> bool {
+    matches!(
+        VIRTUAL_KEY(key),
+        VK_CONTROL | VK_LCONTROL | VK_RCONTROL | VK_MENU | VK_LMENU | VK_RMENU | VK_SHIFT | VK_LSHIFT | VK_RSHIFT | VK_LWIN | VK_RWIN
+    )
+}
+
+pub fn bind(hotkey: Hotkey, on_press: impl Fn() + Send + 'static) -> Result<InputThread, String> {
+    let bound = if hotkey.tab {
+        InputThread::run(move || tab_hook::install(hotkey.key), on_press)
+    } else {
+        InputThread::run(move || Registration::new(hotkey), on_press)
+    };
+    bound.map_err(|error| {
+        if error.code() == ERROR_HOTKEY_ALREADY_REGISTERED.to_hresult() {
+            format!("{} is already used by Windows or another program", hotkey.label())
+        } else {
+            error.message()
+        }
+    })
+}
+
+const REGISTRATION_ID: i32 = 1;
+
+struct Registration;
+
+impl Registration {
+    fn new(hotkey: Hotkey) -> windows::core::Result<Self> {
+        unsafe { RegisterHotKey(None, REGISTRATION_ID, hotkey.modifiers(), hotkey.key.into()) }.map(|()| Self)
     }
-    held
 }
 
-fn is_fresh(now_ms: u32, last_tab_ms: u32) -> bool {
-    now_ms.wrapping_sub(last_tab_ms) < TAB_STALE_AFTER_MS
+impl Drop for Registration {
+    fn drop(&mut self) {
+        let _ = unsafe { UnregisterHotKey(None, REGISTRATION_ID) };
+    }
 }
 
-fn other_modifier_held() -> bool {
-    [VK_MENU, VK_CONTROL, VK_LWIN, VK_RWIN].iter().any(|vk| unsafe { GetAsyncKeyState(vk.0 as i32) } as u16 & 0x8000 != 0)
+fn key_name(key: u16) -> String {
+    let name = match VIRTUAL_KEY(key) {
+        VIRTUAL_KEY(0x30..=0x39 | 0x41..=0x5A) => return char::from(key as u8).to_string(),
+        VIRTUAL_KEY(0x60..=0x69) => return format!("Num {}", key - VK_NUMPAD0.0),
+        VIRTUAL_KEY(0x70..=0x87) => return format!("F{}", key - VK_F1.0 + 1),
+        VK_BACK => "Backspace",
+        VK_TAB => "Tab",
+        VK_RETURN => "Enter",
+        VK_PAUSE => "Pause",
+        VK_CAPITAL => "Caps Lock",
+        VK_ESCAPE => "Esc",
+        VK_SPACE => "Space",
+        VK_PRIOR => "Page Up",
+        VK_NEXT => "Page Down",
+        VK_END => "End",
+        VK_HOME => "Home",
+        VK_LEFT => "Left",
+        VK_UP => "Up",
+        VK_RIGHT => "Right",
+        VK_DOWN => "Down",
+        VK_SNAPSHOT => "Print Screen",
+        VK_INSERT => "Insert",
+        VK_DELETE => "Delete",
+        VK_APPS => "Menu",
+        VK_MULTIPLY => "Num *",
+        VK_ADD => "Num +",
+        VK_SUBTRACT => "Num -",
+        VK_DECIMAL => "Num .",
+        VK_DIVIDE => "Num /",
+        VK_NUMLOCK => "Num Lock",
+        VK_SCROLL => "Scroll Lock",
+        VK_VOLUME_MUTE => "Mute",
+        VK_VOLUME_DOWN => "Volume Down",
+        VK_VOLUME_UP => "Volume Up",
+        VK_MEDIA_NEXT_TRACK => "Next Track",
+        VK_MEDIA_PREV_TRACK => "Previous Track",
+        VK_MEDIA_STOP => "Stop Media",
+        VK_MEDIA_PLAY_PAUSE => "Play/Pause",
+        _ => return layout_character(key).map_or_else(|| format!("Key {key}"), String::from),
+    };
+    name.to_string()
 }
 
-fn press(keys: &[(VIRTUAL_KEY, u16, KEYBD_EVENT_FLAGS)]) {
-    let inputs: Vec<INPUT> = keys
-        .iter()
-        .map(|&(vk, scan, flags)| INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: vk,
-                    wScan: scan,
-                    dwFlags: flags,
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
-        })
-        .collect();
-    unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+const DEAD_KEY: u32 = 0x8000_0000;
+
+fn layout_character(key: u16) -> Option<char> {
+    let code = unsafe { MapVirtualKeyW(key.into(), MAPVK_VK_TO_CHAR) } & !DEAD_KEY;
+    char::from_u32(code).filter(|c| !c.is_control() && !c.is_whitespace())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_fresh;
+    use super::*;
+
+    const NONE: Hotkey = Hotkey { ctrl: false, alt: false, shift: false, win: false, tab: false, key: 0 };
 
     #[test]
-    fn tab_goes_stale_without_repeats() {
-        assert!(is_fresh(1_200, 1_000));
-        assert!(!is_fresh(3_000, 1_000));
-        assert!(is_fresh(5, u32::MAX - 5));
+    fn allows_combinations_function_keys_and_tab() {
+        for hotkey in [
+            Hotkey::default(),
+            Hotkey { ctrl: true, shift: true, key: VK_SPACE.0, ..NONE },
+            Hotkey { win: true, key: VK_J.0, ..NONE },
+            Hotkey { ctrl: true, key: VK_TAB.0, ..NONE },
+            Hotkey { key: VK_F9.0, ..NONE },
+            Hotkey { shift: true, key: VK_F24.0, ..NONE },
+            Hotkey { tab: true, key: VK_S.0, ..NONE },
+        ] {
+            assert!(hotkey.is_allowed(), "{hotkey:?}");
+        }
+    }
+
+    #[test]
+    fn refuses_typing_keys_and_broken_values() {
+        for hotkey in [
+            NONE,
+            Hotkey { key: VK_S.0, ..NONE },
+            Hotkey { shift: true, key: VK_S.0, ..NONE },
+            Hotkey { key: VK_TAB.0, ..NONE },
+            Hotkey { alt: true, ..NONE },
+            Hotkey { alt: true, key: 999, ..NONE },
+            Hotkey { alt: true, key: VK_LSHIFT.0, ..NONE },
+            Hotkey { tab: true, ctrl: true, key: VK_S.0, ..NONE },
+            Hotkey { tab: true, key: VK_TAB.0, ..NONE },
+        ] {
+            assert!(!hotkey.is_allowed(), "{hotkey:?}");
+        }
+    }
+
+    #[test]
+    fn labels_read_like_the_keyboard() {
+        assert_eq!(Hotkey::default().label(), "Alt+S");
+        assert_eq!(Hotkey { tab: true, key: VK_S.0, ..NONE }.label(), "Tab+S");
+        assert_eq!(Hotkey { ctrl: true, shift: true, key: VK_F5.0, ..NONE }.label(), "Ctrl+Shift+F5");
+        assert_eq!(Hotkey { win: true, key: VK_NUMPAD1.0, ..NONE }.label(), "Win+Num 1");
+        assert_eq!(Hotkey { alt: true, key: 0xE8, ..NONE }.label(), "Alt+Key 232");
+        assert_eq!(Hotkey { ctrl: true, alt: true, ..NONE }.label(), "Ctrl+Alt");
+    }
+
+    #[test]
+    fn a_taken_shortcut_is_an_error_until_it_is_released() {
+        let hotkey = Hotkey { ctrl: true, alt: true, shift: true, key: VK_F24.0, ..NONE };
+        let first = bind(hotkey, || {}).unwrap();
+        let error = bind(hotkey, || {}).err().unwrap();
+        assert_eq!(error, "Ctrl+Alt+Shift+F24 is already used by Windows or another program");
+        drop(first);
+        assert!(bind(hotkey, || {}).is_ok());
     }
 }

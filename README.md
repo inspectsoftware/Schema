@@ -5,7 +5,7 @@
 # Schema
 
 **Instant file, folder and program search for Windows.**<br>
-Press <kbd>Tab</kbd>+<kbd>S</kbd> anywhere, type a few letters, hit <kbd>Enter</kbd>.
+Press <kbd>Alt</kbd>+<kbd>S</kbd> anywhere, type a few letters, hit <kbd>Enter</kbd>.
 
 [![Download](https://img.shields.io/github/v/release/inspectsoftware/Schema?include_prereleases&label=download&color=005fb8)](https://github.com/inspectsoftware/Schema/releases/latest)
 [![CI](https://github.com/inspectsoftware/Schema/actions/workflows/ci.yml/badge.svg)](https://github.com/inspectsoftware/Schema/actions/workflows/ci.yml)
@@ -20,7 +20,7 @@ Schema keeps every file name on your drives in a compact in-memory index and ans
 
 ## Features
 
-- **Tab+S from anywhere.** A frosted search panel appears over whatever you are doing and disappears when you are done. Tab keeps working normally when you don't press S.
+- **Alt+S from anywhere.** A frosted search panel appears over whatever you are doing and disappears when you are done. Prefer another shortcut? Record your own in the settings.
 - **Fast.** About 2 ms per query over 2.6 million files, with roughly 170 MB of memory for the engine.
 - **Grouped results.** A best match first, then apps, folders, documents, media and other files, so the thing you want is where you expect it.
 - **Live.** New, renamed and deleted files show up without a rescan. The index is saved to disk, so search works instantly after a restart.
@@ -53,15 +53,15 @@ The first run indexes all fixed drives in the background. Search works while it 
 
 ## Using Schema
 
-Press <kbd>Tab</kbd>+<kbd>S</kbd>, type, and press <kbd>Enter</kbd>. That's the whole loop.
+Press <kbd>Alt</kbd>+<kbd>S</kbd>, type, and press <kbd>Enter</kbd>. That's the whole loop.
 
-<p align="center"><img src="docs/images/overlay.png" width="720" alt="The Tab+S overlay searching for “report”: a best match, then apps, folders and documents, with quick actions on the selected row"></p>
+<p align="center"><img src="docs/images/overlay.png" width="720" alt="The search overlay searching for “report”: a best match, then apps, folders and documents, with quick actions on the selected row"></p>
 
 The main window (from the Start menu, the desktop icon or the tray) is the same search with more room. Before you type, it shows how many files are indexed and filters you can click to get started.
 
-<p align="center"><img src="docs/images/overlay.png" width="720" alt="The Tab+S overlay searching for “report”: a best match, then apps, folders and documents, with quick actions on the selected row"></p>
+<p align="center"><img src="docs/images/overlay.png" width="720" alt="The search overlay searching for “report”: a best match, then apps, folders and documents, with quick actions on the selected row"></p>
 
-Closing the window keeps Schema in the tray so <kbd>Tab</kbd>+<kbd>S</kbd> keeps working. The tray menu has **Search**, **Open Schema** and **Quit**. Only one copy runs at a time.
+Closing the window keeps Schema in the tray so <kbd>Alt</kbd>+<kbd>S</kbd> keeps working. The tray menu has **Search**, **Open Schema** and **Quit**. Only one copy runs at a time.
 
 ### Query language
 
@@ -82,7 +82,7 @@ Filters combine: `report ext:pdf in:work modified:<30d`.
 
 | Key | Action |
 |---|---|
-| <kbd>Tab</kbd>+<kbd>S</kbd> | Show or hide the overlay |
+| <kbd>Alt</kbd>+<kbd>S</kbd> | Show or hide the overlay |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move the selection |
 | <kbd>Enter</kbd> | Open |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Show in folder |
@@ -98,12 +98,17 @@ Click the gear in the bottom bar:
 
 | Setting | Default | |
 |---|---|---|
+| Search shortcut | Alt+S | Click it and press the shortcut you want: Ctrl, Alt, Shift or Win with a key, a single F-key, or Tab with a key. It works at once. Schema tells you if Windows or another program already uses it |
 | Transparent windows | On | Frosted glass background, even when Windows transparency effects are off (Acrylic on Windows 11 22H2+ when they are on) |
 | Dark theme | Off | Light is the default, whatever the Windows theme |
 | Start with Windows | Set by the installer | Opens Schema in the tray when you sign in. Matches the Startup apps page in Task Manager and Windows Settings |
 | Animations | On | Smooth motion for opening, closing and moving things. Off: everything changes instantly |
 | Preview on hover | On | Rest the pointer on a result for 2 seconds to see its folder. Closes when you move the pointer away, or with Esc |
 | Keep running in the tray | On | Off: closing the main window quits Schema |
+
+Versions before 0.0.6 used Tab+S. To get it back, record Tab+S as the search shortcut.
+
+The shortcut is taken from every other program while Schema runs. Alt+S is also Send in classic Outlook, for example, so pick another one if you need it there.
 
 Settings are saved in `%LOCALAPPDATA%\Schema\settings.json`, next to the index.
 
@@ -148,7 +153,7 @@ cargo run --release -p schema-core --bin schema-cli -- bench          # latency 
 
 ```
 crates/schema-core   search engine library and CLI (no UI)
-app/src-tauri        desktop app: tray, windows, Tab+S hook, shell actions, settings
+app/src-tauri        desktop app: tray, windows, search shortcut, shell actions, settings
 app/ui               the interface: one HTML file, no build step
 installer            Inno Setup script
 docs                 architecture notes, design context, screenshots
@@ -167,7 +172,7 @@ cargo clippy --workspace --all-targets
 
 - Smarter ranking: prefer shallow paths, recently used files and installed apps.
 - A keyboard shortcut to open the folder preview for the selected result.
-- File content previews; a configurable hotkey and excluded folders.
+- File content previews and excluded folders.
 - NTFS MFT and USN journal reader when running elevated: index a million files in about a second and catch changes made while Schema was closed.
 - Wildcard and regex queries, `-exclude` terms, content search for text files.
 - Duplicate finder and big-file view.
